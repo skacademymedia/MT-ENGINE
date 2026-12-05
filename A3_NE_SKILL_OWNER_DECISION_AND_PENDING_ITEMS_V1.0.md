@@ -4,7 +4,7 @@
 
 The safe engineering continuation is implemented in the selected `skacademymedia/MT-ENGINE` checkout and passes the 41-test offline/mocked suite. The live release remains blocked. The exact owner-provided Google IDs, A:I headers, template dimensions, and hashes are recorded as supplied facts; this executor has not independently read those Google resources or their bytes.
 
-The current Cloud task cannot publish its saved environment draft or start a fresh task. Its runtime is on published revision 1, while draft revision 5 contains the Google/Dinamani egress additions and a pin to the pre-continuation repository commit.
+The current Cloud task cannot publish its saved environment draft or start a fresh task. Its runtime is on published revision 1. The saved draft contains the Google/Dinamani egress additions and is updated to the verified continuation commit, but remains unpublished.
 
 ## Exact owner actions
 

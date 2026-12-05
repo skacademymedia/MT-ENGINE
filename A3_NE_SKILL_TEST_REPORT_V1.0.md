@@ -20,7 +20,7 @@ Run date: 2026-12-06 (Asia/Calcutta). Scope: offline fixtures and mocked Google 
 
 `/workspace/.venvs/a3-ne-lock-validation/bin/python skills/a3-news-dinamani-to-posting/scripts/run_once.py --mode DRY_RUN --fixture skills/a3-news-dinamani-to-posting/tests/fixtures/dinamani_sample.xml --slot T1 --run-id blocker-closure-T1` — PASS, one synthetic RSS item parsed, body present, disposition `OFFLINE_FIXTURE_PARSED`, `external_side_effects: 0`. Fixture SHA-256: `9c957f787c3e29740d9aef3680e1c04861c2d18fc05936054000b9433cca7afe`.
 
-Production-mode gate test — PASS as a block: exit code 3 and disposition `BLOCKED` because integrations and contracts are not configured. Live feed mode with the deliberately empty source manifest returns `BLOCKED` before making a request. The exact authorized Google and Dinamani destinations were not contacted: current published Cloud revision 1 has an enforced restricted policy without those destinations. Draft revision 5 has not been published.
+Production-mode gate test — PASS as a block: exit code 3 and disposition `BLOCKED` because integrations and contracts are not configured. Live feed mode with the deliberately empty source manifest returns `BLOCKED` before making a request. The exact authorized Google and Dinamani destinations were not contacted: current published Cloud revision 1 has an enforced restricted policy without those destinations. The saved configuration draft remains unpublished.
 
 ## Coverage
 

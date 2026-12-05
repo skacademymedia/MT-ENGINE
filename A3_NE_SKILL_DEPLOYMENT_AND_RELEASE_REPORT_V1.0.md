@@ -30,6 +30,8 @@ At the start of this continuation, environment configuration draft revision 5 wa
 
 The runtime's `source_config_version_id` and `latest_published_config_version_id` are both `8a4f5691036244854ef0022f9deefed72fdee4348d123790c1e22c37e337e804~cecfgver_6b1442c06ad08193893812864d05acb0`; observed spec revision is `1`, `observations_current: true`, network policy is `enforced`, and custom `allowed_hosts` is empty. The draft is revision `5`, based on that published revision, with custom egress rules listed above. No publish/promote or fresh-task API is available. The owner must review/save and Publish in environment settings, then start a fresh task from that version. Draft updates do not apply the settings to this runtime.
 
+After the initial implementation push, draft readback revision `6` confirmed the same restricted egress and setup scripts with repository pin `72be2768773ca23296771ea529d34dba7002423e`. The closure and Tamil drafting updates are pushed as a follow-up source commit, and the saved repository pin is refreshed to that final verified commit. The final draft still requires owner publication; it does not alter this running revision.
+
 ## Release disposition
 
 `ENGINEERING_PARTIALLY_COMPLETE`. REST adapters and offline acceptance checks advanced; `BUILD_COMPLETE_AWAITING_GO_LIVE` is not supported because live source/template/PE checks, cloud runtime persistence, approved durable state, isolated pilot, and scheduler evidence have not passed. Do not enable unattended production schedules. See `A3_NE_BLOCKER_CLOSURE_AND_IMPLEMENTATION_REPORT_V1.0.md` for the blocker matrix and next actions.
