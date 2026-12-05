@@ -6,7 +6,7 @@
 - Package version: V1.0; skill ID `a3-news-dinamani-to-posting`.
 - Python helper scripts, synthetic RSS fixture, Tamil-renderer fixture, references, and offline tests are present.
 - Recreated `/workspace/.venvs/a3-ne-skill` from the pinned lock in an isolated venv and verified Pillow 13.0.0 with RAQM; installation used normal TLS verification.
-- Current checkout was empty/unborn at task start. `origin` is `https://github.com/skacademymedia/MT-ENGINE.git`, but `git ls-remote` returned no refs and `git fetch origin main` failed with “couldn't find remote ref main”. Thus no existing upstream source could be preserved or extended. Files are in the configured checkout; upstream persistence is not yet confirmed.
+- Current checkout was empty/unborn at task start. `origin` is `https://github.com/skacademymedia/MT-ENGINE.git`; `main` had no ref and fetch failed with “couldn't find remote ref main”. The initial implementation is now committed and pushed as the first `main` commit. The final commit SHA is reported in the handoff; remote `refs/heads/main` was read back and matched the pushed local SHA.
 
 ## Runtime and release state
 
@@ -19,7 +19,7 @@
 
 ## Environment setup draft
 
-Environment configuration draft saved (revision 2):
+Environment configuration draft saved (revision 3):
 
 - `install_script`: tested venv installation using pinned `requirements.lock`.
 - `start_skill`: existing-checkout tests and fixture dry-run instructions; explicitly prohibits laptop schedules/worktrees and preserves production gate.
