@@ -44,6 +44,15 @@ class RenderTests(unittest.TestCase):
                 render(base, Path(directory) / "out.png", "wrong", (600, 600),
                        Box(50, 50, 550, 500), FONT, "தமிழ்", "சோதனை")
 
+    def test_safe_zone_cannot_overlap_protected_region(self):
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory) / "fixture.png"
+            Image.new("RGB", (600, 600), "navy").save(base)
+            digest = hashlib.sha256(base.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(RenderError, "overlaps a protected"):
+                render(base, Path(directory) / "out.png", digest, (600, 600), Box(40, 40, 300, 300), FONT,
+                       "தமிழ்", "சோதனை", protected_boxes=(Box(250, 250, 450, 450),))
+
     def test_overlong_copy_fails_instead_of_tiny_text(self):
         with tempfile.TemporaryDirectory() as directory:
             base = Path(directory) / "fixture.png"

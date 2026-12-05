@@ -1,0 +1,22 @@
+{
+  "version": "owner-input-v1",
+  "source_note": "The continuation prompt reports that the owner/engineering discussion independently verified these Google Drive identities, dimensions and hashes. This executor has not yet downloaded or independently verified the bytes.",
+  "templates": {
+    "MADURAI_TALK": {
+      "file_id": "1kiRFDK40PgAa8IaltSQfltL-Ve0LY3Ag",
+      "sha256": "897c7c67d6b0e24c81ce14cae8dab7bb919d9adc1e02ff96de10041cf6372477",
+      "width": 1254,
+      "height": 1254,
+      "upload_folder_id": "1dLcWN7P1AcLkf1BgWFcv81XQj_N5Chni"
+    },
+    "NEW_AREA_EXPRESS": {
+      "file_id": "1X9P_sh6JwnvYtSAlOiiB6xKxR2aBGfCh",
+      "sha256": "1b027159bf13c4615d0b3018240074433335dad20b645e2078e6e9f6c2adfb9a",
+      "width": 1254,
+      "height": 1254,
+      "upload_folder_id": "1b1uWxbXYq2QhbXCX1OJH7N5OBygi6Hun"
+    }
+  },
+  "safe_areas": null,
+  "safe_area_status": "MEASURE_AFTER_LIVE_TEMPLATE_READBACK"
+}

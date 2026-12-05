@@ -5,13 +5,23 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
+from http.client import HTTPResponse
+from urllib.error import HTTPError
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 import xml.etree.ElementTree as ET
 
 
 class FeedError(ValueError):
     pass
+
+
+MAX_FEED_BYTES = 5_000_000
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 @dataclass(frozen=True)
@@ -106,13 +116,31 @@ def parse_rss(xml_bytes: bytes, feed_url: str) -> list[FeedItem]:
     return results
 
 
-def fetch_feed(feed_url: str, timeout: float = 15.0) -> list[FeedItem]:
-    """Fetch only allowlisted feed URLs. No link from an RSS item is requested."""
+def fetch_feed(feed_url: str, approved_feed_urls: set[str], timeout: float = 15.0,
+               opener=None) -> list[FeedItem]:
+    """Fetch one exact manifest-approved feed; redirects and item links are never followed."""
     parsed = urlparse(feed_url)
-    if parsed.scheme != "https" or parsed.hostname not in {"dinamani.com", "www.dinamani.com"}:
-        raise FeedError("Only HTTPS Dinamani feed URLs are allowed")
+    if (feed_url not in approved_feed_urls or parsed.scheme != "https" or
+            parsed.hostname not in {"dinamani.com", "www.dinamani.com"} or parsed.username or parsed.password):
+        raise FeedError("Feed URL must exactly match an approved HTTPS Dinamani manifest entry")
     request = Request(feed_url, headers={"User-Agent": "A3-NewsEngine/1.0 RSS reader"})
-    with urlopen(request, timeout=timeout) as response:
+    client = opener or build_opener(_NoRedirect())
+    try:
+        response_context = client.open(request, timeout=timeout)
+    except HTTPError as exc:
+        if 300 <= exc.code < 400:
+            raise FeedError("Feed redirects are not followed; update the approved manifest explicitly") from exc
+        raise FeedError(f"Feed returned HTTP {exc.code}") from exc
+    with response_context as response:
         if response.status != 200:
             raise FeedError(f"Feed returned HTTP {response.status}")
-        return parse_rss(response.read(5_000_001), feed_url)
+        final_url = response.geturl()
+        if final_url != feed_url:
+            raise FeedError("Feed response URL changed; redirects are not accepted")
+        media_type = response.headers.get_content_type().lower()
+        if media_type not in {"application/rss+xml", "application/xml", "text/xml", "application/atom+xml"}:
+            raise FeedError(f"Unexpected feed content type: {media_type}")
+        payload = response.read(MAX_FEED_BYTES + 1)
+        if len(payload) > MAX_FEED_BYTES:
+            raise FeedError("Feed exceeds the 5 MB size limit")
+        return parse_rss(payload, feed_url)

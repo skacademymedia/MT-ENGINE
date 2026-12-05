@@ -23,6 +23,13 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 3)
         self.assertEqual(json.loads(result.stdout)["disposition"], "BLOCKED")
 
+    def test_live_feed_mode_blocks_empty_unapproved_manifest(self):
+        manifest = ROOT / "references/dinamani_feeds.json"
+        result = subprocess.run([sys.executable, str(RUNNER), "--mode", "DRY_RUN", "--feed-manifest", str(manifest),
+                                 "--slot", "T1", "--run-id", "no-approved-feed"], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("no owner-approved", json.loads(result.stdout)["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()

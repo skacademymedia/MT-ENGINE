@@ -52,9 +52,14 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _overlaps(first: Box, second: Box) -> bool:
+    return first.left < second.right and second.left < first.right and first.top < second.bottom and second.top < first.bottom
+
+
 def render(template: Path, output: Path, expected_sha256: str, expected_size: tuple[int, int],
            safe_box: Box, tamil_font: Path, headline: str, supporting_text: str,
-           font_size: int = 42, minimum_font_size: int = 30) -> None:
+           font_size: int = 42, minimum_font_size: int = 30,
+           protected_boxes: tuple[Box, ...] = ()) -> None:
     if not features.check("raqm"):
         raise RenderError("Pillow RAQM/HarfBuzz/FriBidi support is required")
     if sha256_file(template) != expected_sha256:
@@ -66,6 +71,11 @@ def render(template: Path, output: Path, expected_sha256: str, expected_size: tu
         image = source.convert("RGBA")
     if not (0 <= safe_box.left < safe_box.right <= image.width and 0 <= safe_box.top < safe_box.bottom <= image.height):
         raise RenderError("safe zone is outside template bounds")
+    for protected in protected_boxes:
+        if not (0 <= protected.left < protected.right <= image.width and 0 <= protected.top < protected.bottom <= image.height):
+            raise RenderError("protected region is outside template bounds")
+        if _overlaps(safe_box, protected):
+            raise RenderError("text safe zone overlaps a protected brand region")
     source_text = f"{headline}\n\n{supporting_text}".strip()
     if not source_text:
         raise RenderError("headline and supporting text cannot both be empty")

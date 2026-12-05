@@ -1,16 +1,23 @@
 # A3 NE Skill Owner Decisions and Pending Items V1.0
 
-The checkout was empty/unborn and `origin` initially had no `main` ref. The new skill and reports are now committed and pushed to `skacademymedia/MT-ENGINE` `main`. The prompt's referenced loaders, environment documents, News Engine/Broker code, and Posting Engine consumer sources are still not present in the workspace.
+## Current disposition
 
-## Minimal owner inputs needed to proceed beyond the safe offline build
+The safe engineering continuation is implemented in the selected `skacademymedia/MT-ENGINE` checkout and passes the 41-test offline/mocked suite. The live release remains blocked. The exact owner-provided Google IDs, A:I headers, template dimensions, and hashes are recorded as supplied facts; this executor has not independently read those Google resources or their bytes.
 
-1. **Source rights + feed source of truth:** provide the approved Dinamani RSS inventory and the specific license/permission or legal basis for derivative public posts, including attribution requirements. Until then, no public outputs.
-2. **Posting Engine contract:** provide current consumer documentation/read-only access evidence for this workbook: accepted account IDs/mapping, exact `POST_ID` format/uniqueness scope, allowed incoming `STATUS`, queue/publish behavior, and a truly isolated/nonpublishing pilot path. Do not send test rows to the live registry.
-3. **State and scheduler:** identify the already approved atomic durable ledger/lease and a cloud scheduler that invokes the persistent skill with Google connectors. If none exists, choose an approved minimal platform/resource. No new backend or always-on service has been provisioned.
-4. **Canonical source material:** attach or point to the approved News Engine loaders, environment documents, Broker rules, and Posting Engine source/consumer contracts so the remaining integrations can be grounded in the actual system.
+The current Cloud task cannot publish its saved environment draft or start a fresh task. Its runtime is on published revision 1, while draft revision 5 contains the Google/Dinamani egress additions and a pin to the pre-continuation repository commit.
 
-### Copy/paste question for the News Engine engineering assistant
+## Exact owner actions
 
-“Please return source paths and current authoritative read-only evidence for: (a) Dinamani RSS URLs and approved reuse/attribution rights; (b) MT_CONTENT_REGISTRY's four-account intake, POST_ID grammar, allowed STATUS, dispatch/scheduling behavior and safe isolated pilot; (c) approved durable quota/lock/journal implementation; and (d) a cloud executor/API that runs a persistent Codex skill at 09:00/13:00/18:00/21:00 Asia/Kolkata. Explicitly identify unknowns; do not infer contracts.”
+1. **Publish the Cloud setup:** In the Cloud environment settings for this task, review/save the latest configuration draft, then publish it. Start a fresh task from that published version. This is required before authorized live DNS, Dinamani RSS, or Google API checks can run. The current task has no publish or task-creation action.
+2. **Provide source and rights evidence:** Supply the approved exact Dinamani RSS URLs and the reuse/derivative-posting permission and attribution terms. The manifest remains empty and publication is disabled until these facts are established.
+3. **Provide the actual Posting Engine contract and safe pilot target:** Connect or attach the current consumer code/docs and a verified isolated nonpublishing registry path. Required facts are the four `PE_ACCOUNT_ID`s and account mapping, accepted `POST_ID` grammar and uniqueness scope, accepted inbound `STATUS`, registry reader/duplicate behavior, dispatch trigger/schedule, and consumer-supported media URL form. The production registry must not be used for test rows.
+4. **Identify the approved shared state and scheduler:** Provide an authorized atomic durable ledger/lease and a supported cloud scheduler that invokes this skill with the required providers. No local file or SQLite database will be treated as cross-run production state.
+5. **Provide canonical implementation sources if they are not included in the fresh checkout:** News Engine loaders, Broker/rules, Posting Engine reader/consumer and trigger code, and environment/runtime documentation. The current checkout contains no such source files.
 
-No ChatGPT or engineering-assistant connector was available, so no separate conversation was initiated.
+## Engineering decision on unresolved contracts
+
+The safe decision is to fail closed rather than infer an ID, status, media URL, write destination, rights grant, scheduler, or ledger. A production-sheet append or public post would not be a valid substitute for the requested isolated pilot. The current environment exposes no separate ChatGPT engineering-discussion connector; this implementation used the available engineering model and verified evidence, with unknowns recorded rather than fabricated.
+
+## Prior work and provenance
+
+The original checkout was already initialized at `2bb75e88d2a86c5664e2931f6f3d0b824759283b`, and the matching remote `main` had been verified in the previous deployment. This continuation adds the adapter package and closure evidence. The final source revision is identified in the task handoff and Cloud draft after commit/push verification.

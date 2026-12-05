@@ -6,11 +6,11 @@
 
 ## Live source evidence still required
 
-The approved feed inventory has not been verified in this environment. Exact Tamil Nadu, Chennai, and Madurai RSS 2.0 URLs, their response/version evidence, and whether each includes sufficient `content:encoded` remain unknown. The synthetic fixture URL and body are test data and are not a real source. Production feed fetch is disabled in `run_once.py` pending that inventory.
+The approved feed inventory has not been supplied. Exact Tamil Nadu, Chennai, and Madurai RSS 2.0 URLs, their response/version evidence, and whether each includes sufficient `content:encoded` remain unknown. `references/dinamani_feeds.json` is deliberately empty. The live runner requires exact manifest URLs, rejects redirects, restricts the Dinamani host, limits response size/content type, and never requests item URLs. The synthetic fixture is not a real source.
 
 ## Rights
 
-No license, syndication, or republication permission was found in the repository or environment. Reading public RSS does not establish the right to publish derivative editorial copy. Public output, Drive upload, and PE handoff remain blocked until the owner records the applicable rights basis and attribution rules. Do not infer that paraphrasing removes this requirement.
+No license, syndication, or republication permission was found in the repository or environment. Reading public RSS does not establish the right to publish derivative editorial copy. Public output, Drive upload of news artifacts, and PE handoff remain blocked until the owner records the applicable rights basis and attribution rules. Do not infer that paraphrasing removes this requirement.
 
 ## Untrusted content
 

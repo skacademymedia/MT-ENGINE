@@ -19,11 +19,11 @@ Use only approved Dinamani RSS 2.0 feeds. Select at most five distinct eligible 
 2. Read current IST date and the durable shared ledger before feed evaluation. If no atomic shared ledger and single-writer lease are configured, stop production mode. A local file or SQLite database is only for offline tests and is not production quota state.
 3. Fetch only the exact feed URLs in the approved source manifest. Parse RSS 2.0, prefer `content:encoded`, preserve source URL and timestamp internally, and never fetch an article URL. Reject future-dated, stale, malformed, duplicate, out-of-scope, or insufficiently supported items.
 4. Evaluate against the business rules in `references/BUSINESS_RULES.md`. Do not invent eligibility evidence or facts. Skip when text is insufficient or a material uncertainty remains.
-5. Produce concise Tamil display text grounded in the feed body. Keep source citations internal. Apply the approved copy and rights contract; if rights are unresolved, stop before public use.
-6. Render one image per exact immutable template. Require a verified template manifest with file ID, SHA-256, dimensions, safe area, protected regions, and licensed/local font path. Use a Tamil shaping engine. Fail closed on overflow, clipping, missing shaping, hash mismatch, or template mismatch.
-7. In production mode, upload only to the approved brand folder with a deterministic immutable name, then read back bytes, MIME type, file ID, permissions, and PE-consumer reachability. Do not change sharing permissions without explicit authorization.
-8. Create four deterministic PE post IDs only after confirming the live A:I schema, account registry, status semantics, scheduling behavior, rights, and safe nonpublishing path. Reconcile uncertain writes before any retry. Leave completion fields to the Posting Engine.
-9. Persist each state transition and provider acknowledgement in the approved durable ledger. On any uncertain mutation or partial four-row handoff, hold and reconcile; never create a new identity to retry.
+5. Have the configured editorial process draft Tamil copy from source-grounded fact IDs. Validate it with `scripts/copy_builder.py`; this validator never generates facts or clears rights/editorial review. Keep source citations internal.
+6. Render one image per exact immutable template. Require a verified template manifest with file ID, SHA-256, dimensions, measured safe area, protected regions, and licensed/local font path. Use a Tamil shaping engine. Fail closed on overflow, clipping, missing shaping, hash mismatch, or template mismatch.
+7. For template reads and media staging, use `scripts/drive_adapter.py`. It verifies exact hashes and dimensions, deterministic filenames, duplicate reconciliation, uploaded PNG metadata, and byte readback. It never changes sharing permissions. A Drive `webViewLink` is not assumed to be a PE media URL.
+8. Use `scripts/sheets_adapter.py` for exact A:I readback. Its pilot writer refuses the production spreadsheet and requires a verified isolated target, status, account mapping, ID grammar, and media URL contract. No production writer is enabled.
+9. Persist every state transition and provider acknowledgement in an approved atomic shared ledger. No such backend is connected here; local files and the offline lock test are not production quota state. On any uncertain mutation or partial four-row handoff, hold and reconcile; never create a new identity to retry.
 10. Return an evidence-rich run record with disposition, selected IDs, quota count, source evidence, image checks, Drive/PE readbacks, uncertainties, and build hash. Never log secrets.
 
 ## Safe commands
@@ -32,10 +32,11 @@ From the skill directory:
 
 ```sh
 python3 scripts/run_once.py --mode DRY_RUN --fixture tests/fixtures/dinamani_sample.xml --slot T1 --run-id offline-T1
+python3 scripts/run_once.py --mode DRY_RUN --feed-manifest references/dinamani_feeds.json --slot T1 --run-id live-read-T1
 python3 -m unittest discover -s tests -v
 ```
 
-`AUTHORIZED_PRODUCTION` is intentionally disabled until deployment gates are implemented and verified. Do not change that gate solely to make a run pass.
+The live-feed command only parses feeds and is intentionally blocked while the owner-approved feed manifest is empty. `AUTHORIZED_PRODUCTION` is disabled until deployment gates are implemented and verified. Do not change either gate solely to make a run pass.
 
 ## Operational schedule
 
@@ -49,3 +50,4 @@ The desired cloud slots are 09:00, 13:00, 18:00, and 21:00 `Asia/Kolkata`. A tim
 - `references/POSTING_ENGINE_REGISTRY_CONTRACT.md`
 - `references/CLOUD_TRIGGER_AND_STATE_CONTRACT.md`
 - `references/ERROR_RETRY_AND_RECOVERY.md`
+- `references/INTEGRATION_ADAPTERS.md`

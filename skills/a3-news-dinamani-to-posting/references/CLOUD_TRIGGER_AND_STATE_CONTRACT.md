@@ -13,7 +13,7 @@ All four slots share one five-story daily quota and the same rules. Each invocat
 
 ## Current evidence and limits
 
-The Cloud environment is running, but its surfaced tools provide environment status/configuration only; no cloud automation API, scheduled-task creator, Google Drive/Sheets connector, or durable shared state service is available in this session. Its repository checkout is unborn and upstream `main` has no ref. Therefore no actual schedules, task IDs, trigger invocation, or cross-session ledger have been created or verified. A local filesystem or SQLite file would not prove state shared across four independent cloud sessions and is not used as a production ledger.
+The current Cloud environment is running on published source revision `...cecfgver_6b1442c06ad08193893812864d05acb0`. Draft revision 5 contains the Google/Dinamani allowlist and repository pin but is unpublished. Available tools can read/update drafts but cannot publish, promote, apply the network change, or create a new task. No cloud scheduler, scheduled-task creator, Google Drive/Sheets connector, or durable shared-state service is exposed in this session. No schedules, task IDs, trigger invocation, or cross-session ledger have been created or verified. A local filesystem or SQLite file would not prove state shared across four independent cloud sessions and is not used as a production ledger.
 
 ## Required ledger contract
 
