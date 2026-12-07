@@ -45,4 +45,6 @@
 
 ## Release and repository readback
 
-Source is prepared for commit and remote `main` readback. Final commit and pushed remote SHA will be recorded in this report after publishing the code change. Cloud configuration draft currently pins the earlier repository commit; updating its pin can only save a reviewable draft and does not publish or apply it. The effective runtime remains the already-published revision 3.
+Implementation commit `7c824a6b52c19af82b81182581e081c02b1054fb` (`Implement guarded A3 News Engine V1.1 pipeline`) was pushed to `origin main`. A post-push `git ls-remote origin refs/heads/main` returned the same SHA. The commit includes the orchestrator, adapter/copy changes, tests, package docs, seven V1.1 reports, and consolidated archive.
+
+The Cloud onboarding draft readback before this implementation still pinned `3e51a20c779ff7da5b91cc4b0ab7174bbd76f8ab`. Workspace traversal found one project checkout at `/workspace/MT-ENGINE` with an unambiguous GitHub origin; `.venvs` are dependency environments, `attachments` are task inputs, `/workspace/.git` is empty metadata rather than a checkout, and the remaining directories are support/cache areas. Updating the saved repository pin to the verified implementation commit is the remaining configuration action. A draft save does not publish or apply it. The effective runtime remains the already-published revision 3.
