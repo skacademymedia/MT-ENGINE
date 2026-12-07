@@ -6,7 +6,7 @@
 
 ## Cloud identity and egress
 
-The current Cloud status readback is connected/running with current observations on **spec revision 7**. The source configuration version matches the latest published version. Restricted egress is enforced. Custom allowed hosts include Dinamani, Google Drive/API, Sheets API, OAuth, and `drive.usercontent.google.com`; that final host is present because observed Drive media downloads redirected there. No outbound identities, runtime variables, or secret bindings are configured.
+The current Cloud status readback is connected/running with current observations on **spec revision 7**. The source configuration version matches the latest published version, ending `cecfgver_6b16a3fa6c288193af4394171febf626`. Restricted egress is enforced. Custom allowed hosts include Dinamani, Google Drive/API, Sheets API, OAuth, and `drive.usercontent.google.com`; that final host is present because observed Drive media downloads redirected there. No outbound identities, runtime variables, or secret bindings are configured.
 
 This verifies the current environment configuration and egress policy. It does not establish Google identity or API permissions.
 

@@ -637,7 +637,7 @@ This records the owner-approved V1.2 requirements and what was built or verified
 
 | Owner decision | Implementation / evidence | Status |
 |---|---|---|
-| Dinamani official RSS only; use `content:encoded`; no article-page scraping | `skills/a3-news-dinamani-to-posting/scripts/feed_fetch_and_parse.py`; allowlisted endpoint in `references/dinamani_feeds.json`; runner fetches only listed feed URLs (`scripts/run_once.py`). Fresh live read: 32 parsed, 31 with usable approved body, 1 rejected, 0 side effects. | Implemented; one item rejected |
+| Dinamani official RSS only; use `content:encoded`; no article-page scraping | `skills/a3-news-dinamani-to-posting/scripts/feed_fetch_and_parse.py`; allowlisted endpoint in `references/dinamani_feeds.json`; runner fetches only listed feed URLs (`scripts/run_once.py`). Final clean-checkout read at 18:58 IST: 33 parsed, 32 with usable approved body, 1 rejected, 0 side effects. | Implemented; one item rejected |
 | Four daily slots at 09:00, 13:00, 18:00, 21:00 IST; max five distinct stories/day | Slots are constrained to T1–T4 in `scripts/run_once.py:129`; IST operations in `scripts/orchestrator.py:25,148`; shared-ledger contract describes quota (`scripts/ledger_contract.py:30-80`). Runtime schedule and production shared quota are not connected. | Code contract only |
 | One story -> two branded square images -> four PE rows | Two-brand orchestration and four-row assembly: `scripts/orchestrator.py:148-222`; exact handoff validation: `scripts/sheets_adapter.py:93-125`. Fake-service integration tests pass. | Offline wiring verified |
 | Use original MT/NAE templates; headline only in images; preserve artwork and safe zones | Verified PNG hashes/dimensions and measured candidate regions are in `references/templates.json:1-40`. Renderer enforces a nonempty supporting-text rejection and measured safe/protected boxes in `scripts/compose_brand_image.py:59-99`. Actual-source template renders were visually inspected; owner safe-area review is pending. | Bytes/render verified; owner review pending |
@@ -656,7 +656,7 @@ This records the owner-approved V1.2 requirements and what was built or verified
 |---|---|---|
 | R1 published Cloud revision / allowlist | **PASS** | Current connected environment, observed spec revision 7, observations current, restricted policy enforced, source config equals latest published config. |
 | R2 authenticated Google read-only access | **FAIL** | No bound identity; ADC initialization returns `DefaultCredentialsError`; unauthenticated Drive/Sheets metadata returns HTTP 403. |
-| R3 live Dinamani feed and provenance | **PARTIAL** | 32 RSS entries parsed; 31 usable body records and 1 rejected; timestamped, fingerprinted, read-only; zero side effects. |
+| R3 live Dinamani feed and provenance | **PARTIAL** | 33 RSS entries parsed; 32 usable body records and 1 rejected; timestamped, fingerprinted, read-only; zero side effects. |
 | R4 original template bytes, hashes, dimensions, safe areas | **PARTIAL** | Direct owner-ID downloads yielded expected PNG hashes and 1254x1254 images; Drive API/canonical library metadata unverified; candidate safe areas measured but owner approval pending. |
 | R5 factual Tamil headline/caption + three hashtags | **PARTIAL** | One RSS-derived draft passed deterministic schema/provenance checks; human editorial and rights approval pending. |
 | R6 branded static PNG generation and visual check | **PASS for internal render** | Both actual template byte sets were rendered and visually checked; no uploads/public release. Owner safe-area approval remains pending under R4. |
@@ -667,7 +667,7 @@ This records the owner-approved V1.2 requirements and what was built or verified
 | R11 production shared ledger/global allocator and crash recovery | **NOT TESTED** | Offline fixture tests pass; production Broker and cross-writer allocator absent. |
 | R12 existing scheduled executor binding | **NOT TESTED** | Automation ID/time/state are owner-reported; no supported scheduler readback/binding interface. |
 | R13 no production mutations/publications/paid calls | **PASS** | 0 public posts, 0 Drive uploads, 0 PE rows, 0 external mutation side effects; production gate blocked. |
-| R14 fresh checkout, pushed commit and remote readback | **PENDING** | To be completed and recorded before final acceptance. |
+| R14 fresh checkout, pushed commit and remote readback | **PASS** | `525aa4352a9f666b6d096e0019f9eb66c170ac8e` pushed and returned by `git ls-remote`; depth-1 clean clone matched that SHA, passed 63 tests, `pip check`, `compileall`, and `git diff --check`. |
 | R15 credential rotation, least privilege, TLS/private Broker | **FAIL / PENDING OWNER** | No identity/vault binding, rotation proof, Broker TLS route, or protected operation profile. |
 
 ## Implementation map
@@ -691,7 +691,7 @@ This records the owner-approved V1.2 requirements and what was built or verified
 
 ## Cloud identity and egress
 
-The current Cloud status readback is connected/running with current observations on **spec revision 7**. The source configuration version matches the latest published version. Restricted egress is enforced. Custom allowed hosts include Dinamani, Google Drive/API, Sheets API, OAuth, and `drive.usercontent.google.com`; that final host is present because observed Drive media downloads redirected there. No outbound identities, runtime variables, or secret bindings are configured.
+The current Cloud status readback is connected/running with current observations on **spec revision 7**. The source configuration version matches the latest published version, ending `cecfgver_6b16a3fa6c288193af4394171febf626`. Restricted egress is enforced. Custom allowed hosts include Dinamani, Google Drive/API, Sheets API, OAuth, and `drive.usercontent.google.com`; that final host is present because observed Drive media downloads redirected there. No outbound identities, runtime variables, or secret bindings are configured.
 
 This verifies the current environment configuration and egress policy. It does not establish Google identity or API permissions.
 
@@ -751,7 +751,7 @@ Visual review found intact brand marks/borders/footer, readable headline text, a
 
 ## Pilot attempt
 
-`NONPUBLISHING_PILOT` with the current live-feed manifest exited 5 before provider construction completed because no verified `PilotServices` provider factory is installed. The redacted run manifest reports `BLOCKED`, `public_posts=0`, and `external_side_effects=0`. No Drive API upload or PE write was attempted. This is a blocked pilot preflight, not an end-to-end live pilot.
+`NONPUBLISHING_PILOT` run `a3-v12-final-clean-pilot-blocked` on the clean pushed revision exited 5 before provider construction completed because no verified `PilotServices` provider factory is installed. The redacted run manifest reports `BLOCKED`, `public_posts=0`, and `external_side_effects=0`. No Drive API upload or PE write was attempted. This is a blocked pilot preflight, not an end-to-end live pilot. The separate production-gate run exited 3 with the code-controlled gate closed and also reported zero effects/posts.
 
 The code path also fail-closes when the test target is not proven isolated/nonpublishing, `reel` static-image compatibility is not verified, account mapping or consumer media URL is missing, or the global allocator/shared ledger is not production-capable. Production mode is separately disabled by a code-controlled gate.
 
@@ -832,7 +832,7 @@ No next-run time is asserted because no scheduler readback was available.
 
 ## Source and collection
 
-The skill uses the official Dinamani RSS 2.0 feed `https://www.dinamani.com/stories.rss` and parses `content:encoded`; it does not fetch article pages. The fresh read at 18:39 IST on 2026-12-07 parsed 32 entries. Thirty-one had a usable body after the parser removed markup/script/style content; one entry was rejected for missing usable approved body. The feed digest is `45dcf7c7de3e13cabe3a8d91861c8cbbb178457e27ba89f0666b1dbe44840c1d`. The run had zero external side effects. Counts are dynamic because the publisher feed updates.
+The skill uses the official Dinamani RSS 2.0 feed `https://www.dinamani.com/stories.rss` and parses `content:encoded`; it does not fetch article pages. The final clean-checkout read at 18:58 IST on 2026-12-07 parsed 33 entries. Thirty-two had a usable body after the parser removed markup/script/style content; one entry was rejected for missing usable approved body. The fingerprint-set digest is `67f7e7df4d28b0b42b5ec78344c5374bce5b742828180aa8ad0c448bcd14d658`. Run ID `a3-v12-final-clean-check`; the run had zero external side effects. Counts are dynamic because the publisher feed updates.
 
 ## Example internal draft
 
@@ -885,11 +885,12 @@ The official Terms of Use page returned HTTP 200. The reviewed terms state publi
 - `compileall`: passed for `scripts` and `tests`.
 - `git diff --check`: passed before final reports; rerun after report creation.
 - Cloud status: current revision 7; source version matches latest published version; restricted egress enforced.
-- Live Dinamani read-only: 32 parsed, 31 approved-body entries, 1 rejected item, 0 side effects.
+- Final clean-checkout Dinamani read-only run (`a3-v12-final-clean-check`, 18:58 IST): 33 parsed, 32 approved-body entries, 1 rejected item, 0 side effects; fingerprint-set digest `67f7e7df4d28b0b42b5ec78344c5374bce5b742828180aa8ad0c448bcd14d658`.
 - Actual source template bytes: 2 manifest SHA-256 matches, each 1254×1254; local Tamil headline renders visually checked for both brands.
 - ADC/API: `DefaultCredentialsError`; unauthenticated Drive/Sheets metadata checks each returned HTTP 403.
 - Nonpublishing pilot: blocked before provider construction; 0 uploads, 0 PE rows, 0 public posts.
 - Authorized production mode: blocked by code-controlled gate; 0 external effects and 0 public posts.
+- Nonpublishing pilot preflight (`a3-v12-final-clean-pilot-blocked`): exit 5 because no verified provider factory is installed; zero external effects/posts.
 
 ## Acceptance matrix
 
@@ -897,7 +898,7 @@ The official Terms of Use page returned HTTP 200. The reviewed terms state publi
 |---|---|---|
 | R1 | **PASS** | Current effective Cloud spec revision 7, observations current, restricted allowlist enforced. |
 | R2 | **FAIL** | No Google identity bound; ADC failure; Drive/Sheets metadata HTTP 403. |
-| R3 | **PARTIAL** | Live official RSS parsed; 31/32 have usable body; one item rejected. |
+| R3 | **PARTIAL** | Final clean-checkout live official RSS parsed; 32/33 have usable body; one item rejected. |
 | R4 | **PARTIAL** | PNG bytes/hashes/dimensions verified against supplied manifest; API metadata/library membership and owner safe-area approval not verified. |
 | R5 | **PARTIAL** | Candidate Tamil copy and exactly three tags passed deterministic source/fact format checks; editor/rights clearance pending. |
 | R6 | **PASS — internal only** | Both branded original templates rendered with candidate; visual check passed; not approved for public release. |
@@ -908,7 +909,7 @@ The official Terms of Use page returned HTTP 200. The reviewed terms state publi
 | R11 | **NOT TESTED** | Offline SQLite fixture only; no shared Broker, durability, or all-writer ID proof. |
 | R12 | **NOT TESTED** | Existing task and execution binding cannot be read by available tools. |
 | R13 | **PASS** | No production rows, public posts, uploads, schedule changes, or paid provider calls. |
-| R14 | **PENDING** | Fresh checkout tests and remote commit readback are required before final closure. |
+| R14 | **PASS** | Commit `525aa4352a9f666b6d096e0019f9eb66c170ac8e` was pushed and read back from `origin/main`; a clean depth-1 clone at that SHA passed 63 tests, `pip check`, `compileall`, and `git diff --check`. The final live-read manifest reported `working_tree_clean=true`. |
 | R15 | **FAIL / OWNER ACTION** | Credential rotation/binding, least-privilege proof, TLS Broker route, and private access are absent. |
 
 ## Remaining blockers
@@ -933,7 +934,7 @@ This list contains external actions that require an owner or system operator. No
 
 ## Template approval and staging resources
 
-1. Review the measured safe/protected coordinates in `skills/a3-news-dinamani-to-posting/references/templates.json` against the original MT and NAE templates; approve or provide corrected bounds.
+1. Review the measured safe/protected coordinates in `skills/a3-news-dinamani-to-posting/references/templates.json` against the original MT and NAE templates; approve or provide corrected bounds. Current candidate boxes are MT safe `[100,445,1154,1015)`, protected `[0,0,1254,400)` and `[0,1050,1254,1254)`; NAE safe `[100,465,1154,1015)`, protected `[0,0,1254,440)` and `[0,1040,1254,1254)` (half-open pixel bounds).
 2. Identify a dedicated nonpublic Drive test folder and an isolated Sheet with dispatch disabled. Confirm no production consumer can poll the test sheet.
 3. Provide the actual PE consumer contract or repository access and prove `STATUS=reel` accepts a static PNG, the exact four account IDs map to the stated brand/platform pairs, and the consumer can download the selected private media URL.
 

@@ -11,7 +11,7 @@ This list contains external actions that require an owner or system operator. No
 
 ## Template approval and staging resources
 
-1. Review the measured safe/protected coordinates in `skills/a3-news-dinamani-to-posting/references/templates.json` against the original MT and NAE templates; approve or provide corrected bounds.
+1. Review the measured safe/protected coordinates in `skills/a3-news-dinamani-to-posting/references/templates.json` against the original MT and NAE templates; approve or provide corrected bounds. Current candidate boxes are MT safe `[100,445,1154,1015)`, protected `[0,0,1254,400)` and `[0,1050,1254,1254)`; NAE safe `[100,465,1154,1015)`, protected `[0,0,1254,440)` and `[0,1040,1254,1254)` (half-open pixel bounds).
 2. Identify a dedicated nonpublic Drive test folder and an isolated Sheet with dispatch disabled. Confirm no production consumer can poll the test sheet.
 3. Provide the actual PE consumer contract or repository access and prove `STATUS=reel` accepts a static PNG, the exact four account IDs map to the stated brand/platform pairs, and the consumer can download the selected private media URL.
 

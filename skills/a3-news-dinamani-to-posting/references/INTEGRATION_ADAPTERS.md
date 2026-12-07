@@ -2,7 +2,7 @@
 
 ## Dinamani RSS
 
-`scripts/feed_fetch_and_parse.py` accepts the exact versioned allowlist at `references/dinamani_feeds.json`, validates HTTPS and Dinamani hostnames, disables redirects, checks XML content type and a 5 MB bound, parses RSS 2.0 and timezone-aware `pubDate`, reads `content:encoded`, and never fetches an item URL. The official homepage RSS alternate and live feed were read-only verified on revision 7. The 18:39 IST runner parsed 32 items, of which 31 had usable `content:encoded` bodies; one empty-body item is excluded by eligibility. Terms review did not establish public reuse rights.
+`scripts/feed_fetch_and_parse.py` accepts the exact versioned allowlist at `references/dinamani_feeds.json`, validates HTTPS and Dinamani hostnames, disables redirects, checks XML content type and a 5 MB bound, parses RSS 2.0 and timezone-aware `pubDate`, reads `content:encoded`, and never fetches an item URL. The official homepage RSS alternate and live feed were read-only verified on revision 7. The final clean-checkout 18:58 IST runner parsed 33 items, of which 32 had usable `content:encoded` bodies; one empty-body item is excluded by eligibility. Terms review did not establish public reuse rights.
 
 ## Copy and composition
 

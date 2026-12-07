@@ -6,7 +6,7 @@
 
 ## Source and collection
 
-The skill uses the official Dinamani RSS 2.0 feed `https://www.dinamani.com/stories.rss` and parses `content:encoded`; it does not fetch article pages. The fresh read at 18:39 IST on 2026-12-07 parsed 32 entries. Thirty-one had a usable body after the parser removed markup/script/style content; one entry was rejected for missing usable approved body. The feed digest is `45dcf7c7de3e13cabe3a8d91861c8cbbb178457e27ba89f0666b1dbe44840c1d`. The run had zero external side effects. Counts are dynamic because the publisher feed updates.
+The skill uses the official Dinamani RSS 2.0 feed `https://www.dinamani.com/stories.rss` and parses `content:encoded`; it does not fetch article pages. The final clean-checkout read at 18:58 IST on 2026-12-07 parsed 33 entries. Thirty-two had a usable body after the parser removed markup/script/style content; one entry was rejected for missing usable approved body. The fingerprint-set digest is `67f7e7df4d28b0b42b5ec78344c5374bce5b742828180aa8ad0c448bcd14d658`. Run ID `a3-v12-final-clean-check`; the run had zero external side effects. Counts are dynamic because the publisher feed updates.
 
 ## Example internal draft
 

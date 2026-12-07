@@ -25,7 +25,7 @@ Any mode can write redacted machine-readable and human-readable run records with
 
 ## Current evidence and limits
 
-The official Dinamani RSS alternate is `https://www.dinamani.com/stories.rss`. A revision 7 read-only run at 18:39 IST parsed 32 items; 31 had usable approved bodies and one empty body was excluded. No article page was fetched. The publisher's terms do not grant this user a republication license; public reuse rights remain unverified.
+The official Dinamani RSS alternate is `https://www.dinamani.com/stories.rss`. The final clean-checkout revision 7 read-only run at 18:58 IST parsed 33 items; 32 had usable approved bodies and one empty body was excluded. No article page was fetched. The publisher's terms do not grant this user a republication license; public reuse rights remain unverified.
 
 The latest selected Cloud runtime is current on published spec revision 7 (version ending `cecfgver_6b16a3fa6c288193af4394171febf626`) with enforced restricted egress including `drive.usercontent.google.com`. This proves policy publication, not Google identity readiness. The process credential file has no recognized ADC type; authenticated Drive/Sheets adapters fail with `DefaultCredentialsError`, and unauthenticated metadata reads return 403. The two owner-provided template file IDs were downloaded through bounded Google-owned redirects; their SHA-256 values and 1254×1254 PNG dimensions match `references/templates.json`. Synthetic Tamil headline renders were visually checked. The measured safe regions still need owner review, and authenticated file metadata, template-library membership, and ACLs remain unverified.
 

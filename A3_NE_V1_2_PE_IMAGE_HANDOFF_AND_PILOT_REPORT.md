@@ -23,7 +23,7 @@ Visual review found intact brand marks/borders/footer, readable headline text, a
 
 ## Pilot attempt
 
-`NONPUBLISHING_PILOT` with the current live-feed manifest exited 5 before provider construction completed because no verified `PilotServices` provider factory is installed. The redacted run manifest reports `BLOCKED`, `public_posts=0`, and `external_side_effects=0`. No Drive API upload or PE write was attempted. This is a blocked pilot preflight, not an end-to-end live pilot.
+`NONPUBLISHING_PILOT` run `a3-v12-final-clean-pilot-blocked` on the clean pushed revision exited 5 before provider construction completed because no verified `PilotServices` provider factory is installed. The redacted run manifest reports `BLOCKED`, `public_posts=0`, and `external_side_effects=0`. No Drive API upload or PE write was attempted. This is a blocked pilot preflight, not an end-to-end live pilot. The separate production-gate run exited 3 with the code-controlled gate closed and also reported zero effects/posts.
 
 The code path also fail-closes when the test target is not proven isolated/nonpublishing, `reel` static-image compatibility is not verified, account mapping or consumer media URL is missing, or the global allocator/shared ledger is not production-capable. Production mode is separately disabled by a code-controlled gate.
 
