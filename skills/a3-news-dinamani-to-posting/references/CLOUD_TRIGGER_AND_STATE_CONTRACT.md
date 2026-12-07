@@ -1,6 +1,6 @@
-# Cloud Trigger and State Contract
+# Cloud Trigger and State Contract — V1.1
 
-## Desired trigger slots
+## Owner-specified schedule
 
 | Slot | Time | Timezone |
 |---|---:|---|
@@ -9,16 +9,22 @@
 | T3 | 18:00 | Asia/Kolkata |
 | T4 | 21:00 | Asia/Kolkata |
 
-All four slots share one five-story daily quota and the same rules. Each invocation needs a stable `run_id`, operating date derived from current IST, and a single-writer lease.
+The owner says one paused ChatGPT task already contains these four triggers: `Automation_383b60619d848191b8396604d2464b10`. Do not create a duplicate, change it, or activate it. Current tools expose no automation lookup or binding API, so its existence, pause state, runtime connection, prompt, overlap/retry behavior, and permissions are not independently verified.
 
-## Current evidence and limits
+## Current Cloud evidence
 
-The current Cloud environment is running on published source revision `...cecfgver_6b1442c06ad08193893812864d05acb0`. Draft revision 5 contains the Google/Dinamani allowlist and repository pin but is unpublished. Available tools can read/update drafts but cannot publish, promote, apply the network change, or create a new task. No cloud scheduler, scheduled-task creator, Google Drive/Sheets connector, or durable shared-state service is exposed in this session. No schedules, task IDs, trigger invocation, or cross-session ledger have been created or verified. A local filesystem or SQLite file would not prove state shared across four independent cloud sessions and is not used as a production ledger.
+The current selected environment is connected and running; its current observed spec revision matches revision 3. Its source and latest published version are the same version, ending `cecfgver_6b1680ce1b908193ac62d70208c3c785`. Restricted egress is enforced and allows the approved Dinamani, Drive, Sheets, Google APIs, and OAuth hostnames, plus the package-manager preset. The environment status lists no runtime variables, secrets, or outbound identities. Egress configuration did not make ADC valid; local ADC was rejected before authenticated requests and unauthenticated Sheets returned HTTP 403.
 
-## Required ledger contract
+The onboarding draft remains a saved revision based on the currently published version and pins the old repository commit. It is not an effective runtime change. The running environment matches the published version, but it has no provider binding for the required Google identity, shared ledger, or schedule execution.
 
-Before production, provide an owner-approved durable store with atomic transactions or a verified single-writer mechanism. It must persist `(IST date, canonical story fingerprint)`, run/slot state, selected/terminal state, both brand asset IDs and final URLs, four deterministic candidate post IDs and acknowledgements, daily unique-story count capped at five, uncertain mutations, retry/reconciliation decisions, and owner-only recovery. The historical Broker lock alone is insufficient unless its atomicity and authorization are verified. No new backend is provisioned by this package.
+## Required shared ledger
 
-## Schedule gate
+Production requires an approved service with atomic transactions or a verified single-writer lease shared by every invocation and every PE ID writer. Persist `(IST date, canonical event fingerprint)`, run/slot identity, quota reservations, source digests, image hashes, Drive file IDs and media checks, sequential ID leases, dispatch journal, readback, uncertain outcomes, and reconciliation decisions. Cap unique stories at five per IST date, with up to two PNGs and four PE rows per story.
 
-Use a supported cloud executor that actually attaches this skill, secure connectors, Tamil image runtime, and the shared ledger. Four local schedules or one verified four-occurrence schedule are acceptable. Do not substitute laptop jobs, chat reminders, the unfinished n8n engine, or an unapproved always-on server. Keep schedules disabled until integration pilot and explicit owner go-live authorization.
+`scripts/ledger_contract.py` defines required methods/capabilities. The local SQLite fixture demonstrates concurrency, daily cap, sequential IDs, idempotency, restart persistence and uncertainty holds inside tests only. It explicitly advertises that it is not shared between Cloud invocations and does not coordinate with other PE writers. It cannot satisfy production P06.
+
+## Schedule binding and activation gates
+
+The paused automation must be read back and shown to invoke this exact skill in a Cloud environment that has the verified Google identity, approved ledger, isolated pilot provider, and correct code version. Demonstrate stable IDs, IST clock, nonoverlap/retry behavior, and no duplicate queueing. If direct skill invocation is unsupported, record the supported bridge for review rather than inventing a capability.
+
+Keep the existing task paused and public publishing disabled until source rights, live provider checks, image and PE compatibility, isolated nonpublishing end-to-end pilot, shared-ledger recovery and schedule binding all pass. Separate owner go-live authorization is required after acceptance.

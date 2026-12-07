@@ -1,24 +1,33 @@
-# Posting Engine Registry Contract
+# Posting Engine Registry Contract — V1.1
 
-## Destination named by owner
+## Owner-specified destination and columns
 
-Spreadsheet ID: `130UarXIOs1UUDbIjBL83HrUCPuVLGWmE_x7igrrEjd4`; tab `Sheet1`, gid `1370093261`; headers reported in the owner prompt as `POST_ID`, `PE_ACCOUNT_ID`, `MEDIA_LINK`, `CAPTION`, `HASHTAGS`, `MUSIC`, `STATUS`, `COMPLETED_AT`, `COMPLETION_EVIDENCE` (A:I).
+Spreadsheet ID: `130UarXIOs1UUDbIjBL83HrUCPuVLGWmE_x7igrrEjd4`; tab `Sheet1`, gid `1370093261`. Exact A:I headers:
 
-The continuation prompt reports that the engineering discussion verified these headers and found empty data rows. The current executor has not made a live readback: the running Cloud revision is still the original restricted revision and no Sheets connector is exposed. Current rows, data validation, protections, writer rules, and consumer behavior therefore remain unverified here.
+`POST_ID | PE_ACCOUNT_ID | MEDIA_LINK | CAPTION | HASHTAGS | MUSIC | STATUS | COMPLETED_AT | COMPLETION_EVIDENCE`
 
-## Unresolved, do not guess
+The ID, tab, gid, and headers are owner instructions, not live metadata readback. An unauthenticated Google Sheets API request returned HTTP 403; the configured ADC identity failed before an authenticated call. This implementation did not read or write the production sheet.
 
-- Whether the registry accepts all four account IDs `ACC_01`–`ACC_04` and maps them to the stated brands/platforms.
-- Exact `POST_ID` syntax and uniqueness scope. `handoff_gate.py` creates stable *candidates* for local comparison only; they are not confirmed valid IDs.
-- Exact `STATUS` token and transition semantics. No value is written or proposed.
-- Whether the engine queues records and when it publishes. The sheet has no scheduling-time column; no per-row posting times are invented.
-- Write authorization, atomicity, readback access, and the supported safe/nonpublishing intake path.
-- Whether one malformed/partial four-row group can dispatch. Partial or uncertain readback must be held and reconciled.
+## Authoritative writer format
 
-## Adapter status
+| Column | V1.1 rule |
+|---|---|
+| A `POST_ID` | Globally sequential `POST_001`, `POST_002`, …; use at least three-digit padding, then natural width (`POST_1000`). Never reuse IDs or assume this skill is the only writer. Allocation must be atomic and shared with every other PE writer. |
+| B `PE_ACCOUNT_ID` | `ACC_01` MT Instagram; `ACC_02` MT Facebook; `ACC_03` NAE Instagram; `ACC_04` NAE Facebook. Owner-confirmed mapping; live registry/consumer readback is still required. |
+| C `MEDIA_LINK` | Actual consumer-retrievable image download URL after Drive upload and byte readback. Verify from the consumer access path. `webViewLink` is not presumed valid; do not fabricate a download URL. |
+| D `CAPTION` | Detailed, original Tamil factual account with the single suffix `Source: Dinamani`. |
+| E `HASHTAGS` | Exactly three relevant, nonmisleading topical hashtags. |
+| F `MUSIC` | Blank. |
+| G `STATUS` | Exact lowercase `reel`, only after verifying the consumer accepts this token for static-image files. If incompatible, stop and propose a minimum consumer change for separate approval. |
+| H `COMPLETED_AT` | Blank; PE consumer owned. |
+| I `COMPLETION_EVIDENCE` | Blank; PE consumer owned. |
 
-`scripts/sheets_adapter.py` now implements authenticated metadata/header readback and a gated isolated-pilot append with readback. It hard-rejects the production spreadsheet ID and refuses writes unless a verified isolated target, hold status, account mapping, ID grammar, and media URL semantics are supplied. It has only been tested with offline fakes. It does not implement the production writer.
+## Safety and implementation
 
-## Safe intended row grouping
+`scripts/sheets_adapter.py` hard-blocks the owner-reported production spreadsheet ID before network access. A pilot writer additionally requires a distinct isolated target, evidence it cannot publish, exact headers, exact account IDs, `reel` static-image compatibility, sequential allocator, media URL semantics, and exact readback. It reconciles complete existing rows, refuses partial/ambiguous state, and never sets columns F, H, or I.
 
-If the authoritative contract confirms the mappings, the staged group is ACC_01 + ACC_02 using one MT media URL, and ACC_03 + ACC_04 using one NAE media URL, with the same factual caption unless the consumer requires an approved narrow variant. `COMPLETED_AT` and `COMPLETION_EVIDENCE` are reserved for the PE consumer. No production writer is implemented.
+`scripts/handoff_gate.py` creates only local row candidates. `scripts/orchestrator.py` calls an injected pilot interface after readiness and ledger gates; no live provider is configured. Tests use fake services and prove local validation and fail-closed behavior, not the actual Posting Engine consumer.
+
+## Unverified consumer facts
+
+The repository contains no PE reader, consumer, dispatch, trigger, or registry source. The live registry metadata and rows, account IDs, `POST_ID` global uniqueness scope, `reel` image compatibility, dispatch cadence, duplicate handling, failure behavior, and direct media URL contract are unknown. No safe isolated PE target was provided or discovered. Do not write test rows to the production sheet.

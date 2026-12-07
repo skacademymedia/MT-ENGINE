@@ -1,0 +1,48 @@
+# A3 News Engine — End-to-End Implementation Report V1.1
+
+**Date:** 2026-12-07 (Asia/Kolkata)  
+**Disposition:** `ENGINEERING_PARTIALLY_COMPLETE`  
+**Public posts:** 0  
+**Implementation:** existing `skacademymedia/MT-ENGINE`, `skills/a3-news-dinamani-to-posting/`
+
+## Delivered in this pass
+
+- Versioned and read-only verified the official Dinamani RSS endpoint at `https://www.dinamani.com/stories.rss`; recorded dynamic counts and source terms findings.
+- Implemented the dependency-injected end-to-end one-story nonpublishing orchestrator with readiness gates, trusted IST-date check, atomic lease contract, story and ID reservation, headline-only two-brand rendering, deterministic Drive handoff, four PE rows, exact readback, and uncertainty journaling.
+- Added a shared-ledger protocol, canonical global sequential ID formatting, a test-only SQLite quota/sequence/lease/journal fixture, and tests for four independent lease attempts, eight independent reservation clients, restart/idempotency, and uncertain recovery.
+- Tightened copy and PE validation to require Tamil headline/caption, one `Source: Dinamani`, exactly three distinct hashtags, the four owner account IDs, `POST_###` IDs, literal `reel`, and blank Music/completion cells.
+- Tightened Drive uploads to require explicit isolated destination evidence and exact readback. Added live-read-only, pilot-preflight, and hard production-block modes.
+- Updated skill/docs with the V1.1 requirements, verified current Cloud revision, and exact integration blockers.
+- Ran the full test suite: **56 tests passed**. `pip check` found no broken requirements; `compileall` and `git diff --check` passed.
+
+## Actual read-only run
+
+`LIVE_READ_ONLY` run ID `v11-final-live-read` read one allowlisted Dinamani feed at 16:06 IST on 2026-12-07. It parsed 32 items, each with approved RSS body, emitted fingerprint-set digest `f9bc68416015ac117e9b42102a22559b74dee0b8c15502c96cbb2a42883dbae7`, and performed zero external side effects. An immediate follow-up read returned the same 32 items in 225,012 bytes. Earlier counts of 31, 30, and 29 were recorded as normal publisher-feed turnover, not parsing loss.
+
+## Acceptance matrix
+
+| Gate | Result | Evidence / blocker |
+|---|---|---|
+| P01 Cloud and authorized read-only APIs | **Partial / fail** | Published revision 3 current and enforced; Dinamani feed works. ADC is invalid; authenticated Google read failed. |
+| P02 Source | **Partial** | Official RSS endpoint and `content:encoded` validated. Rights for public reuse remain unverified. |
+| P03 Templates | **Blocked** | Original PNG bytes/hash/brand/dimensions and measured safe areas unavailable. |
+| P04 Caption | **Code-tested** | Validator enforces Tamil and exact suffix/hashtags; no live article caption generated or editorially approved. |
+| P05 PE consumer | **Blocked** | Exact owner row format implemented, but actual schema, `reel` image behavior, media download, and dispatch contract unknown. |
+| P06 Shared ledger | **Offline only** | Fixture tests quota/leases/sequential IDs/restart. No cross-task production ledger or all-writer sequence. |
+| P07 Isolated real pilot | **Blocked before mutations** | No live providers, verified test folders, or isolated PE consumer. Zero uploads/writes. |
+| P08 Orchestrator | **Software wiring pass; live acceptance fail** | Injected fake-service end-to-end test passes; no live `PilotServices` provider is configured. |
+| P09 Scheduler | **Blocked** | Existing automation ID is owner-reported; no schedule lookup or execution-binding API. No duplicate task created. |
+| P10 Release | **Held** | No public posts. No separate go-live authorization; rights/integrations remain unresolved. |
+
+## Exact blockers to finish live technical acceptance
+
+1. Bind a valid authorized Google identity through Cloud settings; do not send the secret in chat. Re-run Drive and Sheets read-only checks.
+2. Read actual templates and measure safe areas; verify owner-specified folders and a nonpublic test destination.
+3. Provide access to the PE consumer/account registry and an isolated no-dispatch target. Prove `reel` is image-safe and test the actual media download path.
+4. Connect an approved shared atomic ledger and global `POST_ID` allocator used by every PE writer, with crash/uncertain-write recovery.
+5. Read back the existing paused automation and prove it binds to this Cloud skill/runtime and services.
+6. Record a defensible Dinamani rights basis for any public reuse. Keep public publishing disabled until the owner separately authorizes go-live.
+
+## Release and repository readback
+
+Source is prepared for commit and remote `main` readback. Final commit and pushed remote SHA will be recorded in this report after publishing the code change. Cloud configuration draft currently pins the earlier repository commit; updating its pin can only save a reviewable draft and does not publish or apply it. The effective runtime remains the already-published revision 3.

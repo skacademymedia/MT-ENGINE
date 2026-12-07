@@ -1,6 +1,44 @@
 {
-  "version": "unverified-empty",
-  "source": "Dinamani RSS 2.0",
-  "feed_urls": [],
-  "status": "OWNER_APPROVED_INVENTORY_REQUIRED"
+  "version": "2026-12-07-v1",
+  "source": "Dinamani official homepage application/rss+xml alternate link",
+  "index_url": "https://www.dinamani.com/",
+  "verified_at_utc": "2026-12-07T10:36:39.447036Z",
+  "feed_urls": [
+    "https://www.dinamani.com/stories.rss"
+  ],
+  "feed_readback": {
+    "http_status": 200,
+    "content_type": "application/xml; charset=utf-8",
+    "format": "RSS 2.0",
+    "content_length_bytes": 225012,
+    "item_count": 32,
+    "items_with_content_encoded_and_pubdate": 32,
+    "item_link_host": "www.dinamani.com"
+  },
+  "previous_readbacks": [
+    {
+      "verified_at_utc": "2026-12-07T10:23:18.917823Z",
+      "http_status": 200,
+      "item_count": 29,
+      "items_with_content_encoded_and_pubdate": 29,
+      "count_change": "DYNAMIC_PUBLISHER_FEED; NOT_A_PARSER_SKIP"
+    },
+    {
+      "verified_at_utc": "2026-12-07T10:10:30.524123Z",
+      "http_status": 200,
+      "item_count": 30,
+      "items_with_content_encoded_and_pubdate": 30,
+      "count_change": "DYNAMIC_PUBLISHER_FEED; NOT_A_PARSER_SKIP"
+    },
+    {
+      "verified_at_utc": "2026-12-07T10:04:14Z",
+      "http_status": 200,
+      "item_count": 31,
+      "items_with_content_encoded_and_pubdate": 31,
+      "count_change": "DYNAMIC_PUBLISHER_FEED; NOT_A_PARSER_SKIP"
+    }
+  ],
+  "terms_url": "https://www.dinamani.com/terms-of-use",
+  "public_reuse_rights": "UNVERIFIED",
+  "status": "FEED_VERIFIED_PUBLICATION_RIGHTS_UNRESOLVED"
 }

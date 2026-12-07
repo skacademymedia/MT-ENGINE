@@ -36,6 +36,14 @@ class UncertainDriveMutation(DriveError):
 
 
 @dataclass(frozen=True)
+class DriveDestinationContract:
+    brand: str
+    folder_id: str
+    verified_nonpublic: bool
+    isolation_evidence: str | None
+
+
+@dataclass(frozen=True)
 class VerifiedTemplate:
     brand: str
     file_id: str
@@ -159,9 +167,13 @@ class DriveClient:
         return response.json()
 
     def upload_png(self, brand: str, operating_date_ist: str, fingerprint: str,
-                   image_path: Path, expected_sha256: str) -> UploadedAsset:
-        if brand not in IMAGE_FOLDERS:
-            raise DriveError("Upload destination is not an approved brand folder")
+                   image_path: Path, expected_sha256: str,
+                   destination: DriveDestinationContract | None = None) -> UploadedAsset:
+        if brand not in TEMPLATE_MANIFEST:
+            raise DriveError("Upload brand is not in the approved template manifest")
+        if (destination is None or destination.brand != brand or not destination.folder_id or
+                not destination.verified_nonpublic or not destination.isolation_evidence):
+            raise DriveError("A verified nonpublic Drive destination contract is required for every test upload")
         if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", operating_date_ist):
             raise DriveError("Operating date must use YYYY-MM-DD")
         if not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
@@ -180,7 +192,7 @@ class DriveClient:
         except Exception as exc:
             raise DriveError("Generated asset is not a valid PNG") from exc
         name = f"a3_{operating_date_ist}_{fingerprint[:20]}_{brand.lower()}.png"
-        folder_id = IMAGE_FOLDERS[brand]
+        folder_id = destination.folder_id
         found = self._find_by_name(folder_id, name)
         if len(found) > 1:
             raise UncertainDriveMutation("Multiple Drive files match one deterministic asset key")

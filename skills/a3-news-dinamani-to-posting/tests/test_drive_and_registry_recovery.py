@@ -9,9 +9,9 @@ from handoff_gate import ACCOUNTS, Disposition, reconcile, stage_four_rows
 
 class HandoffTests(unittest.TestCase):
     def setUp(self):
-        self.rows = stage_four_rows("2026-12-05", "a" * 64,
+        self.rows = stage_four_rows(1,
                                     {"MADURAI_TALK": "https://drive.example/mt.png", "NEW_AREA_EXPRESS": "https://drive.example/nae.png"},
-                                    "செயற்கை செய்தி உரை", "#சோதனை")
+                                    "மக்களுக்கு தேவையான உண்மைச் செய்தி. Source: Dinamani", "#மதுரை #தமிழ்நாடு #பொதுசேவை")
 
     def test_exact_four_rows_reuse_brand_asset_for_two_accounts(self):
         self.assertEqual(len(self.rows), 4)
@@ -20,6 +20,7 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(by_account["ACC_01"].media_link, by_account["ACC_02"].media_link)
         self.assertEqual(by_account["ACC_03"].media_link, by_account["ACC_04"].media_link)
         self.assertNotEqual(by_account["ACC_01"].media_link, by_account["ACC_03"].media_link)
+        self.assertEqual([row.post_id_candidate for row in self.rows], ["POST_001", "POST_002", "POST_003", "POST_004"])
 
     def test_partial_write_is_held(self):
         expected = {r.post_id_candidate for r in self.rows}

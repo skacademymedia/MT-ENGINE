@@ -1,25 +1,27 @@
-# Integration Adapter Status
-
-This package now contains authenticated REST adapter code. The active Cloud environment is still on the old restricted published revision, so no Google or Dinamani endpoints were requested and no credential was exercised.
+# Integration Adapter Status — V1.1
 
 ## Dinamani RSS
 
-`scripts/feed_fetch_and_parse.py` requires an exact manifest URL, accepts HTTPS Dinamani hostnames only, disables redirects, validates XML content type, enforces a 5 MB limit, parses RSS 2.0 and timezone-aware `pubDate`, and never fetches an item URL. `references/dinamani_feeds.json` is empty until the owner supplies the approved feed inventory. Rights remain a separate gate.
+`scripts/feed_fetch_and_parse.py` accepts the exact versioned allowlist at `references/dinamani_feeds.json`, validates HTTPS and Dinamani hostnames, disables redirects, checks XML content type and a 5 MB bound, parses RSS 2.0 and timezone-aware `pubDate`, reads `content:encoded`, and never fetches an item URL. The official homepage RSS alternate and the live feed were read-only verified. Feed turnover was 31 → 30 → 29 items across three observations; all required fields were present and parser counts matched raw counts. Rights remain unresolved.
+
+## Copy and composition
+
+`scripts/copy_builder.py` validates a Tamil headline and detailed caption, one exact `Source: Dinamani` suffix, three distinct hashtags, internal fact IDs, and source overlap constraints. It always retains editorial/rights hold. `scripts/compose_brand_image.py` requires verified source bytes, exact hash/dimensions, measured safe and protected boxes, and a Tamil shaping font; image output is headline-only. Real template files and safe areas have not been verified.
 
 ## Google Drive
 
-`scripts/google_api.py` loads Application Default Credentials through `google-auth`; it never prints tokens. `scripts/drive_adapter.py` reads file metadata and content, verifies the owner-supplied template ID/hash/MIME/dimensions, uploads immutable PNGs only to the two listed brand folders, reconciles deterministic names before upload, and verifies downloaded bytes after upload. It never changes sharing permissions. A timeout is surfaced as an uncertain mutation. `webViewLink` is not treated as a direct `MEDIA_LINK`.
+`scripts/google_api.py` loads ADC without printing token contents. During this task, the local ADC provider rejected the configured credential target as invalid before making an authenticated Google API call. The environment status lists no runtime variables, secrets, or outbound identities. Owner-provided Drive file-view URLs returned HTML; the Drive download URL redirected to `drive.usercontent.google.com`, which is not in the enforced allowlist. No template bytes, folder metadata, upload, or sharing changes were made.
 
-`scripts/inspect_template.py` makes a coordinate-grid preview from the verified original. Safe areas and protected regions must be measured from that preview; none are inferred or recorded yet.
+`scripts/drive_adapter.py` verifies template ID/hash/MIME/dimensions, uploads deterministic PNGs only when an explicit isolated nonpublic destination contract is supplied, reconciles deterministic names, and verifies byte readback. It never changes sharing permissions. A Drive `webViewLink` is not assumed to be the PE's direct media URL.
 
-## Google Sheets
+## Google Sheets and PE
 
-`scripts/sheets_adapter.py` can read spreadsheet/tab metadata and verify the A:I header. The isolated pilot writer refuses the production spreadsheet ID and requires explicit verified isolation, hold status, account IDs, ID grammar, and media URL semantics. The only writer test uses a fake isolated endpoint. No production append or real Sheets read occurred.
+`scripts/sheets_adapter.py` requires exact A:I headers, the four owner account IDs, sequential `POST_###` syntax, blank completion/music columns, literal `STATUS=reel`, and a verified isolated nonpublishing pilot contract. It reconciles exact existing rows and refuses partial or ambiguous handoffs. It hard-blocks the owner-reported production spreadsheet before network access. Offline tests use fakes only. The unauthenticated live Sheets endpoint returned HTTP 403; actual workbook metadata, headers, consumer behavior, and test destination remain unknown.
 
-## Missing integration contracts
+## Orchestrator and ledger
 
-- The live PE account registry, status token, POST_ID grammar, dispatch/scheduling behavior, reader duplicate semantics, and direct media URL format.
-- An approved isolated nonpublishing destination and confirmed permissions.
-- An approved atomic durable ledger and single-writer lease.
-- A supported cloud scheduler that invokes this persistent skill.
-- Dinamani feed URLs and republication rights.
+`scripts/orchestrator.py` implements the fail-closed service-injected one-story workflow, including readiness gates, trusted IST date, daily ledger reservation, headline-only render, two-brand upload, four-row handoff, exact readback state, and uncertainty journaling. No concrete live provider bundle is configured. `scripts/ledger_contract.py` defines the required production contract. `tests/support/atomic_sqlite_fixture_ledger.py` supplies offline quota, sequence, concurrency, idempotency, and recovery tests only; it is explicitly not shared across Cloud tasks and is not coordinated with all PE writers.
+
+## Cloud schedule
+
+The configured skill package lives in the repository, but no scheduler lookup, automation query, activation, or skill-to-schedule binding API is exposed here. The owner-reported automation ID is not an independently verified service readback. No schedule was created or changed.

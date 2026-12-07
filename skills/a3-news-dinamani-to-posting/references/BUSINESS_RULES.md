@@ -10,3 +10,6 @@
 - No invented facts, figures, quotes, deadlines, schemes, or order status. Keep proposals distinct from effective orders.
 - No sensationalized persuasion. Rank by public usefulness, recency, and geographic relevance.
 - Source licensing/republishing permission is not established by this specification. Until a rights basis is documented, public use and PE handoff are blocked.
+- Each story has two branded square PNGs with only a concise Tamil headline. Put supporting details in one original Tamil caption, followed by exactly one `Source: Dinamani` suffix, and exactly three relevant topical hashtags.
+- Stage four account rows per story only after contract verification. Use the four owner-specified account IDs, `STATUS=reel` only after proving static-image compatibility, and leave `MUSIC`, `COMPLETED_AT`, and `COMPLETION_EVIDENCE` blank.
+- Use globally sequential `POST_001`, `POST_002`, … IDs from an atomic allocator coordinated with every PE writer. The daily cap counts unique event stories across all four IST slots, not rows or IDs.

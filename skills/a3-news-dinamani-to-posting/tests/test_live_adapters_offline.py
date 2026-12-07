@@ -11,10 +11,10 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import drive_adapter
-from drive_adapter import DriveClient, DriveError, UncertainDriveMutation
+from drive_adapter import DriveClient, DriveDestinationContract, DriveError, UncertainDriveMutation
 from feed_fetch_and_parse import FeedError, MAX_FEED_BYTES, fetch_feed
 from inspect_template import inspect_template
-from sheets_adapter import (EXPECTED_HEADERS, PRODUCTION_SPREADSHEET_ID, IsolatedPilotContract,
+from sheets_adapter import (EXPECTED_ACCOUNT_IDS, EXPECTED_HEADERS, PRODUCTION_SPREADSHEET_ID, IsolatedPilotContract,
                             SheetsClient, SheetsError, UncertainSheetsMutation)
 
 
@@ -123,6 +123,10 @@ class DriveAdapterTests(unittest.TestCase):
         data = path.read_bytes()
         return path, data, hashlib.sha256(data).hexdigest()
 
+    def destination(self):
+        return DriveDestinationContract("MADURAI_TALK", drive_adapter.IMAGE_FOLDERS["MADURAI_TALK"],
+                                        True, "fake isolated-folder evidence")
+
     def test_template_download_validates_id_hash_mime_and_dimensions(self):
         with tempfile.TemporaryDirectory() as directory:
             path, payload, digest = self.image_fixture(directory)
@@ -165,7 +169,8 @@ class DriveAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path, payload, digest = self.image_fixture(directory)
             session = FakeDriveSession(payload)
-            result = DriveClient(session).upload_png("MADURAI_TALK", "2026-12-05", "a" * 64, path, digest)
+            result = DriveClient(session).upload_png("MADURAI_TALK", "2026-12-05", "a" * 64, path, digest,
+                                                     destination=self.destination())
             self.assertEqual(session.posts, 1)
             self.assertEqual(result.sha256, digest)
             self.assertEqual(result.size, len(payload))
@@ -178,7 +183,8 @@ class DriveAdapterTests(unittest.TestCase):
             existing = [{"id": "existing-id", "name": name, "mimeType": "image/png", "size": str(len(payload)),
                          "parents": [drive_adapter.IMAGE_FOLDERS["MADURAI_TALK"]]}]
             session = FakeDriveSession(payload, existing=existing)
-            result = DriveClient(session).upload_png("MADURAI_TALK", "2026-12-05", "a" * 64, path, digest)
+            result = DriveClient(session).upload_png("MADURAI_TALK", "2026-12-05", "a" * 64, path, digest,
+                                                     destination=self.destination())
             self.assertEqual(session.posts, 0)
             self.assertEqual(result.file_id, "existing-id")
 
@@ -187,7 +193,15 @@ class DriveAdapterTests(unittest.TestCase):
             path, payload, digest = self.image_fixture(directory)
             session = FakeDriveSession(payload, readback=b"different")
             with self.assertRaises(UncertainDriveMutation):
-                DriveClient(session).upload_png("MADURAI_TALK", "2026-12-05", "a" * 64, path, digest)
+                DriveClient(session).upload_png("MADURAI_TALK", "2026-12-05", "a" * 64, path, digest,
+                                                destination=self.destination())
+
+    def test_upload_refuses_unverified_folder_or_missing_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, _payload, digest = self.image_fixture(directory)
+            with self.assertRaisesRegex(DriveError, "verified nonpublic Drive destination"):
+                DriveClient(FakeDriveSession(path.read_bytes())).upload_png(
+                    "MADURAI_TALK", "2026-12-05", "a" * 64, path, digest)
 
     def test_posting_link_is_not_guessed_from_drive_web_link(self):
         with self.assertRaisesRegex(DriveError, "consumer contract"):
@@ -198,8 +212,10 @@ class FakeSheetsSession:
     def __init__(self, responses):
         self.responses = list(responses)
         self.posts = 0
+        self.gets = 0
 
     def get(self, *args, **kwargs):
+        self.gets += 1
         return self.responses.pop(0)
 
     def post(self, *args, **kwargs):
@@ -208,6 +224,20 @@ class FakeSheetsSession:
 
 
 class SheetsAdapterTests(unittest.TestCase):
+    def contract(self, spreadsheet_id="isolated-test-id", verified_isolated=True):
+        return IsolatedPilotContract(
+            spreadsheet_id, "Sheet1", tuple(EXPECTED_HEADERS), verified_isolated,
+            True, "verified isolated nonpublishing PE fixture", "reel", True,
+            EXPECTED_ACCOUNT_IDS, True, "verified direct consumer image URL v1")
+
+    def rows(self):
+        return [
+            ["POST_001", "ACC_01", "https://consumer.example/mt.png", "மக்களுக்கு தேவையான உண்மைச் செய்தி. Source: Dinamani", "#மதுரை #தமிழ்நாடு #பொதுசேவை", "", "reel", "", ""],
+            ["POST_002", "ACC_02", "https://consumer.example/mt.png", "மக்களுக்கு தேவையான உண்மைச் செய்தி. Source: Dinamani", "#மதுரை #தமிழ்நாடு #பொதுசேவை", "", "reel", "", ""],
+            ["POST_003", "ACC_03", "https://consumer.example/nae.png", "மக்களுக்கு தேவையான உண்மைச் செய்தி. Source: Dinamani", "#மதுரை #தமிழ்நாடு #பொதுசேவை", "", "reel", "", ""],
+            ["POST_004", "ACC_04", "https://consumer.example/nae.png", "மக்களுக்கு தேவையான உண்மைச் செய்தி. Source: Dinamani", "#மதுரை #தமிழ்நாடு #பொதுசேவை", "", "reel", "", ""],
+        ]
+
     def test_read_registry_validates_actual_metadata_and_headers(self):
         session = FakeSheetsSession([
             Response(data={"spreadsheetId": "sheet-id", "properties": {"title": "MT_CONTENT_REGISTRY"},
@@ -220,44 +250,71 @@ class SheetsAdapterTests(unittest.TestCase):
 
     def test_production_registry_write_is_rejected_before_network(self):
         session = FakeSheetsSession([])
-        contract = IsolatedPilotContract(PRODUCTION_SPREADSHEET_ID, "Sheet1", tuple(EXPECTED_HEADERS), True,
-                                         "HOLD", ("ACC_01", "ACC_02", "ACC_03", "ACC_04"), "POST-[A-Z0-9]+", "contract-url")
+        contract = self.contract(PRODUCTION_SPREADSHEET_ID)
         with self.assertRaisesRegex(SheetsError, "production registry"):
-            SheetsClient(session).append_isolated_group(contract, [])
+            SheetsClient(session).append_isolated_group(contract, self.rows())
         self.assertEqual(session.posts, 0)
+        self.assertEqual(session.gets, 0)
 
     def test_pilot_write_fails_without_verified_isolation(self):
-        contract = IsolatedPilotContract("isolated-test-id", "Sheet1", tuple(EXPECTED_HEADERS), False,
-                                         "HOLD", ("ACC_01", "ACC_02", "ACC_03", "ACC_04"), "POST-[A-Z0-9]+", "contract-url")
-        with self.assertRaisesRegex(SheetsError, "isolated nonpublishing"):
-            SheetsClient(FakeSheetsSession([])).append_isolated_group(contract, [])
+        contract = self.contract(verified_isolated=False)
+        session = FakeSheetsSession([])
+        with self.assertRaisesRegex(SheetsError, "proven isolated nonpublishing"):
+            SheetsClient(session).append_isolated_group(contract, self.rows())
+        self.assertEqual(session.gets, 0)
+        self.assertEqual(session.posts, 0)
 
     def test_validated_isolated_pilot_append_requires_complete_readback(self):
-        account_ids = ("ACC_01", "ACC_02", "ACC_03", "ACC_04")
-        contract = IsolatedPilotContract("isolated-test-id", "Sheet1", tuple(EXPECTED_HEADERS), True,
-                                         "HOLD", account_ids, r"POST-[A-Z0-9]+", "verified-media-contract")
-        rows = [[f"POST-{i}", account_ids[i - 1], "media", "caption", "#tag", "", "HOLD", "", ""]
-                for i in range(1, 5)]
+        contract = self.contract()
+        rows = self.rows()
         session = FakeSheetsSession([
+            Response(status=200, data={"values": []}),
             Response(status=200, data={"updates": {"updatedRange": "Sheet1!A2:I5"}}),
-            Response(status=200, data={"values": [row[:7] for row in rows]}),
+            Response(status=200, data={"values": rows}),
         ])
         result, observed = SheetsClient(session).append_isolated_group(contract, rows)
         self.assertEqual(result["updates"]["updatedRange"], "Sheet1!A2:I5")
         self.assertEqual(len(observed), 4)
 
     def test_uncertain_isolated_append_is_not_reported_as_success(self):
-        account_ids = ("ACC_01", "ACC_02", "ACC_03", "ACC_04")
-        contract = IsolatedPilotContract("isolated-test-id", "Sheet1", tuple(EXPECTED_HEADERS), True,
-                                         "HOLD", account_ids, r"POST-[A-Z0-9]+", "verified-media-contract")
-        rows = [[f"POST-{i}", account_ids[i - 1], "media", "caption", "#tag", "", "HOLD", "", ""]
-                for i in range(1, 5)]
+        contract = self.contract()
+        rows = self.rows()
         session = FakeSheetsSession([
+            Response(status=200, data={"values": []}),
             Response(status=200, data={"updates": {"updatedRange": "Sheet1!A2:I5"}}),
             Response(status=200, data={"values": [["wrong"]]}),
         ])
         with self.assertRaises(UncertainSheetsMutation):
             SheetsClient(session).append_isolated_group(contract, rows)
+
+    def test_exact_existing_rows_reconcile_without_second_append(self):
+        contract = self.contract()
+        rows = self.rows()
+        session = FakeSheetsSession([Response(status=200, data={"values": rows})])
+        result, observed = SheetsClient(session).append_isolated_group(contract, rows)
+        self.assertTrue(result["reconciled"])
+        self.assertEqual(observed, rows)
+        self.assertEqual(session.posts, 0)
+
+    def test_partial_existing_rows_hold_without_second_append(self):
+        contract = self.contract()
+        rows = self.rows()
+        session = FakeSheetsSession([Response(status=200, data={"values": rows[:2]})])
+        with self.assertRaises(UncertainSheetsMutation):
+            SheetsClient(session).append_isolated_group(contract, rows)
+        self.assertEqual(session.posts, 0)
+
+    def test_pilot_enforces_status_hashtags_and_blank_completion_columns(self):
+        contract = self.contract()
+        rows = self.rows()
+        rows[0][6] = "HOLD"
+        with self.assertRaisesRegex(SheetsError, "STATUS=reel"):
+            SheetsClient(FakeSheetsSession([])).append_isolated_group(contract, rows)
+
+        rows = self.rows()
+        rows[0][7] = "today"
+        with self.assertRaisesRegex(SheetsError, "must be blank"):
+            SheetsClient(FakeSheetsSession([])).append_isolated_group(contract, rows)
 
 
 if __name__ == "__main__":

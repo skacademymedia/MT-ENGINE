@@ -1,28 +1,32 @@
 # A3 Dinamani News Skill
 
-This package implements the safe, offline-verifiable core of the A3 News Engine alternative. It deliberately refuses production handoff until live contracts, cloud state, source rights, and connectors are established.
+This skill implements the guarded A3 News Engine pipeline in the existing `MT-ENGINE` repository. V1.1 adds a dependency-injected end-to-end pilot orchestrator, strict owner-format caption and row validation, a shared-ledger contract, and a test-only SQLite recovery fixture. The production services themselves are not available in this runtime, so live writes and public publishing remain blocked.
 
 ## Runtime
 
 - Python 3.12 or newer
-- Pillow 13.0.0 for image composition
-- google-auth 2.63.3 plus Requests 2.34.2 for authenticated Google REST adapters
+- Pillow 13.0.0, google-auth 2.63.3, Requests 2.34.2 (see `requirements.lock`)
 - Pillow built with FreeType and RAQM/HarfBuzz/FriBidi
-- A locally licensed Tamil-capable font; this environment has Noto Sans Tamil at `/usr/share/fonts/truetype/noto/NotoSansTamil-Regular.ttf`
+- Noto Sans Tamil currently available at `/usr/share/fonts/truetype/noto/NotoSansTamil-Regular.ttf`
 
-Install with `python3 -m pip install -r requirements.txt`. The environment already has the pinned Pillow release; use a virtual environment for other installations.
-
-## Offline validation
+## Safe run modes
 
 ```sh
 python3 -m unittest discover -s tests -v
 python3 scripts/run_once.py --mode DRY_RUN --fixture tests/fixtures/dinamani_sample.xml --slot T1 --run-id offline-T1
+python3 scripts/run_once.py --mode LIVE_READ_ONLY --feed-manifest references/dinamani_feeds.json --slot T1 --run-id live-read-T1
+python3 scripts/run_once.py --mode NONPUBLISHING_PILOT --feed-manifest references/dinamani_feeds.json --slot T1 --run-id isolated-T1
+python3 scripts/run_once.py --mode AUTHORIZED_PRODUCTION --slot T1 --run-id production-T1
 ```
 
-The fixture and generated example assets are synthetic. They do not establish live feed provenance, rights, template identity, Drive access, Posting Engine semantics, durable cross-session state, or cloud scheduling. Google API adapters use Application Default Credentials without printing tokens. They have not been invoked because the running Cloud environment is still on the original published network revision.
+`DRY_RUN` parses the synthetic fixture. `LIVE_READ_ONLY` fetches the versioned Dinamani RSS allowlist and emits counts and a fingerprint-set digest, not source text. `NONPUBLISHING_PILOT` requires verified live providers, template bytes and safe areas, isolated Drive/PE destinations, the `reel` image contract, media URL behavior, and a shared atomic ledger; this runtime has none of those provider bindings and exits blocked. `AUTHORIZED_PRODUCTION` also requires separate go-live authorization and always remains disabled in this build.
 
-The live feed reader requires an owner-approved exact URL list in `references/dinamani_feeds.json`. The template manifest records owner-supplied file IDs, checksums, dimensions, and destination folders; this executor has not read the actual template bytes. After a successful read, `scripts/inspect_template.py` creates a coordinate-grid preview for visual safe-area measurement. It does not guess a safe zone. The Tamil drafting prompt works only from internal fact records and keeps every result on editorial/rights hold.
+## Current evidence and limits
 
-## Production status
+The official Dinamani RSS alternate is `https://www.dinamani.com/stories.rss`; three bounded readbacks on 2026-12-07 returned 31, 30, and 29 valid items, with parser counts matching raw counts. The changing count is normal feed turnover. No article page was fetched. Public republication rights remain unverified after review of the official terms.
 
-Production mode fails closed. The unresolved items and the precise owner inputs are recorded in `A3_NE_SKILL_OWNER_DECISION_AND_PENDING_ITEMS_V1.0.md`. Drive and Sheets REST adapters are implemented and tested with offline fakes; they have not been invoked against Google. No registry write, upload, paid model call, or social post was performed.
+The selected Cloud task is current on published revision 3 with enforced restricted egress for Dinamani and Google API hosts. That proves network policy configuration, not Google identity readiness. ADC failed locally because the configured credential target was invalid; an unauthenticated Sheets request returned 403. Original template bytes and Drive folders were not read. The owner-provided template IDs, checksums, dimensions, folders, and PE registry details remain claims until live readback.
+
+The orchestrator is wired through explicit service interfaces and tested using injected fakes. The SQLite fixture under `tests/support/` is intentionally marked nonproduction: it is neither shared across Cloud runs nor coordinated with other Posting Engine writers. No Google uploads, Sheet writes, paid calls, schedule activation, or public posts occurred. See `reports/v1.1/` for the evidence reports and blockers.
+
+The complete V1.1 evidence set and historical V1.0 reports are combined in [`A3_NE_CONSOLIDATED_REPORTS_V1.1.md`](../../A3_NE_CONSOLIDATED_REPORTS_V1.1.md) at the repository root.

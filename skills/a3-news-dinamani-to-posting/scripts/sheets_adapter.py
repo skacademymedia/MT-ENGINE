@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from google_api import authorized_session
 
@@ -11,6 +11,8 @@ from google_api import authorized_session
 SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets"
 PRODUCTION_SPREADSHEET_ID = "130UarXIOs1UUDbIjBL83HrUCPuVLGWmE_x7igrrEjd4"
 EXPECTED_HEADERS = ["POST_ID", "PE_ACCOUNT_ID", "MEDIA_LINK", "CAPTION", "HASHTAGS", "MUSIC", "STATUS", "COMPLETED_AT", "COMPLETION_EVIDENCE"]
+EXPECTED_ACCOUNT_IDS = ("ACC_01", "ACC_02", "ACC_03", "ACC_04")
+POST_ID_PATTERN = r"POST_[0-9]{3,}"
 
 
 class SheetsError(RuntimeError):
@@ -37,9 +39,12 @@ class IsolatedPilotContract:
     tab: str
     headers: tuple[str, ...]
     verified_isolated: bool
-    verified_hold_status: str | None
+    verified_nonpublishing: bool
+    isolation_evidence: str | None
+    verified_status_token: str | None
+    verified_image_status_compatibility: bool
     account_ids: tuple[str, ...]
-    post_id_pattern: str | None
+    verified_sequential_allocator: bool
     consumer_media_url_contract: str | None
 
 
@@ -82,21 +87,60 @@ class SheetsClient:
     def append_isolated_group(self, contract: IsolatedPilotContract, rows: list[list[str]]) -> tuple[dict, list[list[str]]]:
         if contract.spreadsheet_id == PRODUCTION_SPREADSHEET_ID:
             raise SheetsError("Experimental writes to the production registry are prohibited")
-        if not contract.verified_isolated or not contract.verified_hold_status:
-            raise SheetsError("An isolated nonpublishing target and verified hold status are required")
-        if contract.headers != tuple(EXPECTED_HEADERS) or not contract.account_ids or not contract.post_id_pattern or not contract.consumer_media_url_contract:
+        if (not contract.verified_isolated or not contract.verified_nonpublishing or
+                not contract.isolation_evidence):
+            raise SheetsError("A proven isolated nonpublishing target and isolation evidence are required")
+        if contract.verified_status_token != "reel" or not contract.verified_image_status_compatibility:
+            raise SheetsError("STATUS=reel must be verified as a valid nonpublishing static-image input")
+        if (contract.headers != tuple(EXPECTED_HEADERS) or contract.account_ids != EXPECTED_ACCOUNT_IDS or
+                not contract.verified_sequential_allocator or not contract.consumer_media_url_contract):
             raise SheetsError("Complete verified Posting Engine contract is required before a pilot write")
         if len(rows) != 4 or any(len(row) != 9 for row in rows):
             raise SheetsError("Pilot write requires exactly four A:I rows")
-        if any(row[6] != contract.verified_hold_status for row in rows):
-            raise SheetsError("Pilot rows must use the verified non-dispatching hold status")
+        if any(row[6] != "reel" for row in rows):
+            raise SheetsError("Pilot rows must use the owner-approved STATUS=reel token")
         if tuple(row[1] for row in rows) != contract.account_ids:
             raise SheetsError("Pilot account IDs differ from the verified account mapping")
-        if len({row[0] for row in rows}) != 4 or any(not re.fullmatch(contract.post_id_pattern, row[0]) for row in rows):
-            raise SheetsError("Pilot POST_IDs must be unique and match the verified ID grammar")
+        numeric_ids = []
+        for row in rows:
+            match = re.fullmatch(POST_ID_PATTERN, row[0])
+            if not match or int(row[0][5:]) < 1 or f"POST_{int(row[0][5:]):03d}" != row[0]:
+                raise SheetsError("POST_ID must use canonical sequential POST_001, POST_002, ... formatting")
+            numeric_ids.append(int(row[0][5:]))
+            if not row[2] or urlparse(row[2]).scheme != "https":
+                raise SheetsError("MEDIA_LINK must be the verified HTTPS consumer-download URL")
+            media = urlparse(row[2])
+            if media.hostname == "drive.google.com" and "/file/d/" in media.path:
+                raise SheetsError("A Google Drive view page is not a verified direct consumer media URL")
+            if row[3].count("Source: Dinamani") != 1 or not row[3].rstrip().endswith("Source: Dinamani"):
+                raise SheetsError("CAPTION must end with exactly one Source: Dinamani acknowledgment")
+            tags = re.findall(r"#[\w\u0B80-\u0BFF]+", row[4], flags=re.UNICODE)
+            if len(tags) != 3 or len({tag.casefold() for tag in tags}) != 3:
+                raise SheetsError("HASHTAGS must contain exactly three distinct hashtag tokens")
+            if re.sub(r"#[\w\u0B80-\u0BFF]+", "", row[4], flags=re.UNICODE).strip():
+                raise SheetsError("HASHTAGS may contain only the three hashtag tokens")
+            if row[5] or row[7] or row[8]:
+                raise SheetsError("MUSIC, COMPLETED_AT, and COMPLETION_EVIDENCE must be blank")
+        if len(set(numeric_ids)) != 4 or numeric_ids != list(range(numeric_ids[0], numeric_ids[0] + 4)):
+            raise SheetsError("Four pilot POST_IDs must be unique and sequential")
         safe_id = quote(contract.spreadsheet_id, safe="")
         range_name = quote(f"'{contract.tab}'!A:I", safe="!")
         url = f"{SHEETS_API}/{safe_id}/values/{range_name}:append"
+        # Reconcile first so retrying after a timeout cannot blindly duplicate rows.
+        existing_range = quote(f"'{contract.tab}'!A2:I", safe="!")
+        existing_response = self.session.get(f"{SHEETS_API}/{safe_id}/values/{existing_range}", timeout=30)
+        if existing_response.status_code != 200:
+            raise SheetsError(f"Isolated pilot preflight read failed with HTTP {existing_response.status_code}")
+        existing_rows = existing_response.json().get("values", [])
+        wanted_ids = {row[0] for row in rows}
+        matched = [list(row) + [""] * (9 - len(row)) for row in existing_rows if row and row[0] in wanted_ids]
+        if matched:
+            normalized_existing = {row[0]: row[:9] for row in matched}
+            expected_by_id = {row[0]: row for row in rows}
+            if (len(normalized_existing) == 4 and len(matched) == 4 and
+                    normalized_existing == expected_by_id):
+                return {"reconciled": True, "updatedRange": None}, matched
+            raise UncertainSheetsMutation("One or more sequential IDs already exist; reconcile exact rows before retry")
         try:
             result = self.session.post(url, params={"valueInputOption": "RAW", "insertDataOption": "INSERT_ROWS"},
                                       json={"majorDimension": "ROWS", "values": rows}, timeout=30)

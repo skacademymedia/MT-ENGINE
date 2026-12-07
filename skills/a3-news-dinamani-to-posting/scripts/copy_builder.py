@@ -39,13 +39,23 @@ def _has_tamil(text: str) -> bool:
 
 def validate_copy_candidate(draft: EditorialDraft, source_url: str, source_body: str,
                             available_fact_ids: set[str]) -> CopyCandidate:
-    """Check only objective gates. Semantic accuracy and rights still need authoritative review."""
-    if not draft.headline.strip() or not draft.supporting_text.strip() or not draft.caption.strip():
-        raise CopyError("Headline, supporting text, and caption are required")
-    if not _has_tamil(draft.headline) or not _has_tamil(draft.supporting_text) or not _has_tamil(draft.caption):
-        raise CopyError("Public Tamil headline, support, and caption must contain Tamil script")
+    """Check V1.1 format and objective gates; this never establishes factual accuracy or rights."""
+    if not draft.headline.strip() or not draft.caption.strip():
+        raise CopyError("Tamil headline and detailed caption are required")
+    if not _has_tamil(draft.headline) or not _has_tamil(draft.caption):
+        raise CopyError("Public headline and caption must contain Tamil script")
+    if draft.supporting_text.strip() and not _has_tamil(draft.supporting_text):
+        raise CopyError("Optional internal supporting text must contain Tamil script")
     if not draft.grounded_fact_ids or not set(draft.grounded_fact_ids).issubset(available_fact_ids):
         raise CopyError("Every factual claim must reference an available internal evidence ID")
+    if draft.caption.count("Source: Dinamani") != 1 or not draft.caption.rstrip().endswith("Source: Dinamani"):
+        raise CopyError("Caption must end with exactly one 'Source: Dinamani' acknowledgment")
+    hashtag_pattern = r"\s*#[\w\u0B80-\u0BFF]+(?:\s+#[\w\u0B80-\u0BFF]+){2}\s*"
+    if not re.fullmatch(hashtag_pattern, draft.hashtags, flags=re.UNICODE):
+        raise CopyError("HASHTAGS must contain exactly three hashtag tokens")
+    tags = re.findall(r"#[\w\u0B80-\u0BFF]+", draft.hashtags, flags=re.UNICODE)
+    if len({tag.casefold() for tag in tags}) != 3:
+        raise CopyError("HASHTAGS must be three distinct tokens")
     output = " ".join((draft.headline, draft.supporting_text, draft.caption, draft.hashtags))
     if source_url and source_url in output:
         raise CopyError("Source URL must remain internal")

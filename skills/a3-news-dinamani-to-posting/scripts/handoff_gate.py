@@ -1,9 +1,9 @@
-"""Pure PE staging/reconciliation logic; no API writer is provided."""
+"""Sequential PE row staging/reconciliation; production allocation remains ledger-owned."""
 from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-import hashlib
+from ledger_contract import format_post_id
 
 
 ACCOUNTS = {
@@ -29,21 +29,23 @@ class StagedRow:
     hashtags: str
 
 
-def candidate_post_id(operating_date_ist: str, fingerprint: str, account_id: str) -> str:
-    """Stable candidate only; do not write before PE confirms its ID grammar."""
-    material = f"{operating_date_ist}|{fingerprint}|{account_id}".encode()
-    return "A3-" + hashlib.sha256(material).hexdigest()[:24].upper()
+def post_id_for_sequence(sequence: int) -> str:
+    """Format an ID already atomically leased by the shared ledger."""
+    return format_post_id(sequence)
 
 
-def stage_four_rows(operating_date_ist: str, fingerprint: str, media_by_brand: dict[str, str],
+def stage_four_rows(first_post_sequence: int, media_by_brand: dict[str, str],
                     caption: str, hashtags: str) -> list[StagedRow]:
     if set(media_by_brand) != {"MADURAI_TALK", "NEW_AREA_EXPRESS"}:
         raise ValueError("exactly the two approved brand assets are required")
-    if not caption.strip():
-        raise ValueError("factual caption is required")
-    return [StagedRow(candidate_post_id(operating_date_ist, fingerprint, account), account,
+    if caption.count("Source: Dinamani") != 1 or not caption.rstrip().endswith("Source: Dinamani"):
+        raise ValueError("caption must end with exactly one Source: Dinamani acknowledgment")
+    tags = hashtags.split()
+    if len(tags) != 3 or any(not tag.startswith("#") for tag in tags) or len({x.casefold() for x in tags}) != 3:
+        raise ValueError("exactly three distinct hashtags are required")
+    return [StagedRow(post_id_for_sequence(first_post_sequence + offset), account,
                       media_by_brand[brand], caption, hashtags)
-            for account, brand in ACCOUNTS.items()]
+            for offset, (account, brand) in enumerate(ACCOUNTS.items())]
 
 
 def reconcile(expected_ids: set[str], observed_ids: set[str], uncertain: bool = False) -> Disposition:
