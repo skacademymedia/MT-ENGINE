@@ -6,17 +6,23 @@ import hashlib
 import json
 from pathlib import Path
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urljoin, urlparse
 import uuid
 
 from PIL import Image
 
+from compose_brand_image import Box
 from google_api import authorized_session
 
 
 DRIVE_API = "https://www.googleapis.com/drive/v3"
 DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3"
 MAX_IMAGE_BYTES = 20_000_000
+MAX_GOOGLE_REDIRECTS = 3
+GOOGLE_MEDIA_REDIRECT_HOSTS = frozenset({
+    "www.googleapis.com", "drive.google.com", "drive.usercontent.google.com",
+})
+_REDIRECT_STATUSES = frozenset({301, 302, 303, 307, 308})
 
 _MANIFEST_PATH = Path(__file__).resolve().parents[1] / "references" / "templates.json"
 _MANIFEST_DATA = json.loads(_MANIFEST_PATH.read_text(encoding="utf-8"))
@@ -25,6 +31,14 @@ TEMPLATE_MANIFEST = {
     for brand, item in _MANIFEST_DATA["templates"].items()
 }
 IMAGE_FOLDERS = {brand: item["upload_folder_id"] for brand, item in _MANIFEST_DATA["templates"].items()}
+SAFE_AREA_MANIFEST = {
+    brand: {
+        "safe_box": Box(**item["safe_box"]),
+        "protected_boxes": tuple(Box(**box) for box in item["protected_regions"]),
+        "owner_approval": item.get("owner_approval", "PENDING"),
+    }
+    for brand, item in _MANIFEST_DATA.get("safe_areas", {}).items()
+}
 
 
 class DriveError(RuntimeError):
@@ -51,6 +65,8 @@ class VerifiedTemplate:
     width: int
     height: int
     path: Path
+    safe_box: Box
+    protected_boxes: tuple[Box, ...]
 
     @property
     def size(self) -> tuple[int, int]:
@@ -75,6 +91,45 @@ class DriveClient:
     def __init__(self, session):
         self.session = session
 
+    @staticmethod
+    def _close_response(response) -> None:
+        close = getattr(response, "close", None)
+        if close is not None:
+            close()
+
+    def _get_google_resource(self, url: str, *, params: dict | None = None,
+                             timeout: int = 30, stream: bool = False):
+        """Follow only a short HTTPS redirect chain to explicit Google media hosts."""
+        current_url = url
+        current_params = params
+        for redirect_count in range(MAX_GOOGLE_REDIRECTS + 1):
+            response = self.session.get(current_url, params=current_params, timeout=timeout,
+                                        stream=stream, allow_redirects=False)
+            current_params = None
+            if response.status_code not in _REDIRECT_STATUSES:
+                if 300 <= response.status_code < 400:
+                    self._close_response(response)
+                    raise DriveError("Drive returned an unsupported redirect status")
+                return response
+            location = response.headers.get("Location")
+            self._close_response(response)
+            if not location:
+                raise DriveError("Drive redirect omitted its target")
+            if redirect_count >= MAX_GOOGLE_REDIRECTS:
+                raise DriveError("Drive media redirect limit exceeded")
+            target = urljoin(current_url, location)
+            parsed = urlparse(target)
+            try:
+                port = parsed.port
+            except ValueError:
+                port = -1
+            if (parsed.scheme != "https" or parsed.hostname not in GOOGLE_MEDIA_REDIRECT_HOSTS or
+                    parsed.username is not None or parsed.password is not None or
+                    port not in (None, 443) or parsed.fragment):
+                raise DriveError("Drive redirect target is not an approved HTTPS Google host")
+            current_url = target
+        raise DriveError("Drive media redirect limit exceeded")
+
     @classmethod
     def from_application_default_credentials(cls, write: bool = False):
         scope = ("https://www.googleapis.com/auth/drive.file" if write else
@@ -82,7 +137,7 @@ class DriveClient:
         return cls(authorized_session((scope,)))
 
     def _get_metadata(self, file_id: str) -> dict:
-        response = self.session.get(
+        response = self._get_google_resource(
             f"{DRIVE_API}/files/{quote(file_id, safe='')}",
             params={"fields": "id,name,mimeType,size,parents,webViewLink"}, timeout=30)
         if response.status_code != 200:
@@ -90,7 +145,7 @@ class DriveClient:
         return response.json()
 
     def _download_bytes(self, file_id: str) -> bytes:
-        response = self.session.get(
+        response = self._get_google_resource(
             f"{DRIVE_API}/files/{quote(file_id, safe='')}",
             params={"alt": "media"}, timeout=60, stream=True)
         if response.status_code != 200:
@@ -109,6 +164,7 @@ class DriveClient:
     def download_template(self, brand: str, destination: Path) -> VerifiedTemplate:
         try:
             expected = TEMPLATE_MANIFEST[brand]
+            safe_areas = SAFE_AREA_MANIFEST[brand]
         except KeyError as exc:
             raise DriveError("Unknown template brand") from exc
         metadata = self._get_metadata(expected["file_id"])
@@ -132,12 +188,19 @@ class DriveClient:
         except Exception as exc:
             destination.unlink(missing_ok=True)
             raise DriveError("Downloaded template is not a valid PNG") from exc
-        return VerifiedTemplate(brand, expected["file_id"], expected["sha256"], width, height, destination)
+        safe_box = safe_areas["safe_box"]
+        protected_boxes = safe_areas["protected_boxes"]
+        if (safe_box.right > width or safe_box.bottom > height or
+                any(box.right > width or box.bottom > height for box in protected_boxes)):
+            destination.unlink(missing_ok=True)
+            raise DriveError("Measured safe/protected regions exceed verified template dimensions")
+        return VerifiedTemplate(brand, expected["file_id"], expected["sha256"], width, height,
+                               destination, safe_box, protected_boxes)
 
     def _find_by_name(self, folder_id: str, name: str) -> list[dict]:
         escaped_name = name.replace("\\", "\\\\").replace("'", "\\'")
         query = f"'{folder_id}' in parents and name = '{escaped_name}' and trashed = false"
-        response = self.session.get(f"{DRIVE_API}/files", params={
+        response = self._get_google_resource(f"{DRIVE_API}/files", params={
             "q": query, "fields": "files(id,name,mimeType,size,parents,webViewLink),nextPageToken", "pageSize": 2
         }, timeout=30)
         if response.status_code != 200:
@@ -157,9 +220,12 @@ class DriveClient:
             response = self.session.post(
                 f"{DRIVE_UPLOAD_API}/files",
                 params={"uploadType": "multipart", "fields": "id,name,mimeType,size,parents,webViewLink"},
-                data=body, headers={"Content-Type": f"multipart/related; boundary={boundary}"}, timeout=90)
+                data=body, headers={"Content-Type": f"multipart/related; boundary={boundary}"},
+                timeout=90, allow_redirects=False)
         except Exception as exc:
             raise UncertainDriveMutation(f"Upload outcome unknown for deterministic asset {name}") from exc
+        if response.status_code in _REDIRECT_STATUSES:
+            raise UncertainDriveMutation("Drive upload returned a redirect; reconcile the deterministic asset before retry")
         if response.status_code not in {200, 201}:
             if response.status_code >= 500:
                 raise UncertainDriveMutation(f"Upload outcome unknown for deterministic asset {name}")

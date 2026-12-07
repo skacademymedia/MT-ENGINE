@@ -1,6 +1,6 @@
 # A3 News Engine — Consolidated Reports V1.1
 
-**Current disposition: `ENGINEERING_PARTIALLY_COMPLETE`.** This file contains all seven V1.1 evidence reports below, followed by the complete V1.0 consolidated archive. V1.0 statements are historical snapshots and are superseded by the V1.1 live readbacks where they differ.
+**Historical disposition: `ENGINEERING_PARTIALLY_COMPLETE`.** This file contains the seven V1.1 evidence reports and complete V1.0 consolidated archive. Its live status is superseded by the V1.2 acceptance evidence in [A3_NE_CONSOLIDATED_REPORTS_V1.2.md](A3_NE_CONSOLIDATED_REPORTS_V1.2.md) and the eight canonical V1.2 reports. V1.0 and V1.1 statements are historical snapshots where they differ from V1.2.
 
 ## V1.1 contents
 
@@ -276,6 +276,16 @@ Cloud onboarding draft revision 2 had been saved and read back with the reposito
 After the environment restarted, status reported observed/current spec revision 5 with source and latest-published version matching `cecfgver_6b169722e05c8193ac21ea8327569243`. Restricted egress remains enforced for the expected Dinamani/Google hosts, but outbound identities, secrets, and runtime variables remain empty. Revision 5 read-only RSS run `spec5-live-read` at 17:08 IST parsed 32 items with approved body fields and zero side effects; digest `1f5a61b2a701c59877e2f5bae2f278d436f28f99547dffc175e132bf1f20a897`. Google ADC returned `DefaultCredentialsError`; unauthenticated Sheets returned 403; Drive download redirected to `drive.usercontent.google.com` (not followed). The 56 offline tests passed again. PE consumer, verified templates, shared production ledger, and schedule binding remain unavailable.
 
 After the live check, onboarding draft revision 3 was saved for review with the repository pinned to `79364807d21a24fdbfc00b94db0d524444f6d2a0` and one additional restricted hostname, `drive.usercontent.google.com`, because the owner-provided Drive download endpoint returned HTTP 303 to that exact host. Existing egress entries and setup instructions were preserved; no secrets were added. The draft readback reports `requires_publish=true`. The running revision 5 remains unchanged and still does not permit that redirect host, so no retry or template download was attempted.
+
+## V1.1 current task verification addendum — 2026-12-07 17:20 IST
+
+This addendum supersedes earlier V1.1 live-read timestamps where they differ. The current Cloud environment reports connected/running, current observations, and enforced restricted egress on published spec revision 5. The source and latest-published version IDs match (`cecfgver_6b169722e05c8193ac21ea8327569243`). Draft revision 4 adds `drive.usercontent.google.com`, but the running policy excludes it; no later publication was observed.
+
+The current checkout and `origin main` both read back as `93f7005ace45a25d3a09e3257db8991e06ed10b5` before this documentation update. A fresh Dinamani `LIVE_READ_ONLY` run at `2026-12-07T17:20:52.834921+05:30` parsed 33 items, all with approved body fields, with fingerprint-set SHA-256 `4b921af6a4a99b591c3f38e80aeac0791e8307eb22b8e140c30024788a5f79ef` and zero external side effects.
+
+Google read-only acceptance remains blocked. The shell's `GOOGLE_APPLICATION_CREDENTIALS` target is present and readable, but both Sheets and Drive adapter initialization fail with `DefaultCredentialsError`; credential contents were not inspected. Cloud status lists no runtime variables, secrets, or outbound identities. An unauthenticated Sheets metadata GET returned HTTP 403. Both template download routes returned HTTP 303 to `drive.usercontent.google.com`; neither redirect was followed and no template metadata or bytes were obtained.
+
+The full Python suite passed all 56 tests. `NONPUBLISHING_PILOT` exited 5 before mutations with `public_posts=0` and `external_side_effects=0`. `AUTHORIZED_PRODUCTION` exited 3 with the same zero counts. No schedule was created or activated. The existing automation's paused state and Cloud execution binding remain owner-reported and unverified because no schedule lookup/binding tool is available. Actual PE consumer behavior, an isolated PE destination, original template/safe areas, a shared production ledger/global allocator, and a defensible public reuse rights basis also remain unverified. The goal can only be released as `ENGINEERING_PARTIALLY_COMPLETE`; no public posting is authorized or performed.
 
 ## Historical V1.0 consolidated report
 

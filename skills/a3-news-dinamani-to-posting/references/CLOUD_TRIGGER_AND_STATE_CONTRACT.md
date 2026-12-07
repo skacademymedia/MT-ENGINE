@@ -1,4 +1,4 @@
-# Cloud Trigger and State Contract — V1.1
+# Cloud Trigger and State Contract — V1.2
 
 ## Owner-specified schedule
 
@@ -13,9 +13,9 @@ The owner says one paused ChatGPT task already contains these four triggers: `Au
 
 ## Current Cloud evidence
 
-The current selected environment is connected and running; its observed spec revision matches revision 5. Its source and latest published version are the same version, ending `cecfgver_6b169722e05c8193ac21ea8327569243`. Restricted egress is enforced and allows the approved Dinamani, Drive, Sheets, Google APIs, and OAuth hostnames, plus the package-manager preset. The environment status lists no runtime variables, secrets, or outbound identities. A read-only test on revision 5 still returns `DefaultCredentialsError` from ADC and HTTP 403 for unauthenticated Sheets metadata. No Google identity is bound.
+The current selected environment is connected and running; its observed spec revision matches revision 7. Its source and latest-published version are the same version, ending `cecfgver_6b16a3fa6c288193af4394171febf626`. Restricted egress is enforced and includes Dinamani, Drive (including the observed `drive.usercontent.google.com` redirect), Sheets, Google API, and OAuth hosts, plus the package-manager preset. The status lists no runtime variables, secrets, or outbound identities. The process credential file is readable but has no recognized ADC type. Authenticated adapters fail with `DefaultCredentialsError`; unauthenticated Sheets/Drive metadata returns HTTP 403.
 
-The onboarding draft remains a saved revision based on the currently published version and pins the old repository commit. It is not an effective runtime change. The running environment matches the published version, but it has no provider binding for the required Google identity, shared ledger, or schedule execution.
+Published revision 7 is effective and contains the Drive redirect host. It still has no provider binding for the required Google identity, shared ledger, or schedule execution. No later config publication is needed solely for the current Drive redirect.
 
 ## Required shared ledger
 
@@ -25,6 +25,6 @@ Production requires an approved service with atomic transactions or a verified s
 
 ## Schedule binding and activation gates
 
-The paused automation must be read back and shown to invoke this exact skill in a Cloud environment that has the verified Google identity, approved ledger, isolated pilot provider, and correct code version. Demonstrate stable IDs, IST clock, nonoverlap/retry behavior, and no duplicate queueing. If direct skill invocation is unsupported, record the supported bridge for review rather than inventing a capability.
+The existing automation must be read back and shown to be paused, with all four owner-specified times, and to invoke this exact skill in a Cloud environment that has the verified Google identity, approved ledger, isolated pilot provider, and correct code version. Demonstrate stable IDs, IST clock, nonoverlap/retry behavior, and no duplicate queueing. No schedule lookup/binding API is exposed. ChatGPT UI access from the Cloud browser returned `ERR_TUNNEL_CONNECTION_FAILED`, and follow-up inspection was denied by security policy. If direct skill invocation is unsupported, record the supported bridge for owner review rather than inventing a capability.
 
 Keep the existing task paused and public publishing disabled until source rights, live provider checks, image and PE compatibility, isolated nonpublishing end-to-end pilot, shared-ledger recovery and schedule binding all pass. Separate owner go-live authorization is required after acceptance.

@@ -32,3 +32,13 @@ P01 is **partial / not accepted**: current published Cloud revision and Dinamani
 ## Revision 5 continuation check
 
 On the newly published revision 5, read-only run `spec5-live-read` at `2026-12-07T17:08:10+05:30` parsed 32 feed items, all with approved body fields; fingerprint-set SHA-256 was `1f5a61b2a701c59877e2f5bae2f278d436f28f99547dffc175e132bf1f20a897`. It performed zero external side effects. The same revision's read-only Google check returned ADC `DefaultCredentialsError`, unauthenticated Sheets HTTP 403, and Drive download HTTP 303 to `drive.usercontent.google.com`; no redirect was followed and no metadata or file bytes were read. The 56-test suite passed on this checkout after the revision restart.
+
+## Current task recheck — 2026-12-07 17:20 IST
+
+The current Cloud status remained connected/running with current observations on spec revision 5. Its source and latest published version IDs still match (`cecfgver_6b169722e05c8193ac21ea8327569243`). The enforced custom allowlist still omits `drive.usercontent.google.com`. Draft revision 4 includes that hostname but is not effective in the running revision.
+
+The read-only RSS run `resumed-spec5-live-read` at `2026-12-07T17:20:52.834921+05:30` parsed 33 items, all with approved body fields; fingerprint-set SHA-256 was `4b921af6a4a99b591c3f38e80aeac0791e8307eb22b8e140c30024788a5f79ef`; external side effects were zero. The feed count changed with publisher updates.
+
+The shell exposed a `GOOGLE_APPLICATION_CREDENTIALS` binding whose target was readable, but both read-only Sheets and Drive adapter initialization failed with `DefaultCredentialsError`. No credential file contents were inspected. Cloud status lists no runtime variables, secrets, or outbound identities. A direct unauthenticated Sheets metadata GET returned HTTP 403. Both owner template download routes returned HTTP 303 to `drive.usercontent.google.com`; neither redirect was followed. No template metadata or bytes were obtained.
+
+The full suite again passed: 56 tests. The isolated pilot preflight exited 5 before mutations (`public_posts=0`, `external_side_effects=0`); the production gate exited 3 (`public_posts=0`, `external_side_effects=0`).

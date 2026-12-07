@@ -46,6 +46,9 @@ class Response:
         data = b"".join(self._chunks)
         return data[:n]
 
+    def close(self):
+        return None
+
 
 class FeedOpener:
     def __init__(self, response=None, error=None):
@@ -95,8 +98,10 @@ class FakeDriveSession:
         self.readback = readback if readback is not None else image_bytes
         self.posts = 0
         self.file_id = "fake-file-id"
+        self.calls = []
 
-    def get(self, url, params=None, timeout=None, stream=False):
+    def get(self, url, params=None, timeout=None, stream=False, allow_redirects=True):
+        self.calls.append((url, params, allow_redirects))
         if url.endswith("/files"):
             return Response(data={"files": self.existing or []})
         if params and params.get("alt") == "media":
@@ -108,7 +113,7 @@ class FakeDriveSession:
         return Response(data={"id": file_id, "mimeType": mime, "size": str(size), "parents": parents,
                               "webViewLink": "https://drive.google.com/file/d/fake/view"})
 
-    def post(self, url, params=None, data=None, headers=None, timeout=None, json=None):
+    def post(self, url, params=None, data=None, headers=None, timeout=None, json=None, allow_redirects=True):
         self.posts += 1
         return Response(status=200, data={"id": self.file_id, "name": "fixture.png", "mimeType": "image/png",
                                            "size": str(len(self.image_bytes)),
@@ -131,15 +136,21 @@ class DriveAdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path, payload, digest = self.image_fixture(directory)
             previous = drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"]
+            previous_safe = drive_adapter.SAFE_AREA_MANIFEST["MADURAI_TALK"]
             drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"] = {"file_id": "fixture-id", "sha256": digest, "size": (32, 32)}
+            drive_adapter.SAFE_AREA_MANIFEST["MADURAI_TALK"] = {
+                "safe_box": drive_adapter.Box(1, 1, 31, 31), "protected_boxes": (), "owner_approval": "TEST"
+            }
             try:
                 client = DriveClient(FakeDriveSession(payload))
                 result = client.download_template("MADURAI_TALK", Path(directory) / "downloaded.png")
                 self.assertEqual(result.file_id, "fixture-id")
                 self.assertEqual(result.sha256, digest)
                 self.assertEqual(result.size, (32, 32))
+                self.assertEqual(result.safe_box, drive_adapter.Box(1, 1, 31, 31))
             finally:
                 drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"] = previous
+                drive_adapter.SAFE_AREA_MANIFEST["MADURAI_TALK"] = previous_safe
 
     def test_template_hash_mismatch_fails(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -149,6 +160,63 @@ class DriveAdapterTests(unittest.TestCase):
             try:
                 with self.assertRaisesRegex(DriveError, "SHA-256"):
                     DriveClient(FakeDriveSession(payload)).download_template("MADURAI_TALK", Path(directory) / "bad.png")
+            finally:
+                drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"] = previous
+
+    def test_template_download_follows_only_bounded_google_redirect_hosts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, payload, digest = self.image_fixture(directory)
+            previous = drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"]
+            previous_safe = drive_adapter.SAFE_AREA_MANIFEST["MADURAI_TALK"]
+            drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"] = {"file_id": "fixture-id", "sha256": digest, "size": (32, 32)}
+            drive_adapter.SAFE_AREA_MANIFEST["MADURAI_TALK"] = {
+                "safe_box": drive_adapter.Box(1, 1, 31, 31), "protected_boxes": (), "owner_approval": "TEST"
+            }
+
+            class RedirectSession(FakeDriveSession):
+                def __init__(self):
+                    super().__init__(payload)
+                    self.redirects = [
+                        Response(status=302, headers={"Location": "https://drive.usercontent.google.com/download?id=fixture-id"}),
+                        Response(chunks=[payload]),
+                    ]
+
+                def get(self, url, params=None, timeout=None, stream=False, allow_redirects=True):
+                    self.calls.append((url, params, allow_redirects))
+                    if url.endswith("/files/fixture-id") and params and params.get("fields"):
+                        return Response(data={"id": "fixture-id", "mimeType": "image/png", "size": str(len(payload))})
+                    return self.redirects.pop(0)
+
+            session = RedirectSession()
+            try:
+                result = DriveClient(session).download_template("MADURAI_TALK", Path(directory) / "downloaded.png")
+                self.assertEqual(result.sha256, digest)
+                self.assertEqual(len(session.calls), 3)
+                self.assertTrue(all(call[2] is False for call in session.calls))
+                self.assertEqual(session.calls[-1][0], "https://drive.usercontent.google.com/download?id=fixture-id")
+            finally:
+                drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"] = previous
+                drive_adapter.SAFE_AREA_MANIFEST["MADURAI_TALK"] = previous_safe
+
+    def test_template_download_rejects_redirect_to_unapproved_host(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path, payload, digest = self.image_fixture(directory)
+            previous = drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"]
+            drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"] = {"file_id": "fixture-id", "sha256": digest, "size": (32, 32)}
+
+            class UntrustedRedirectSession(FakeDriveSession):
+                def get(self, url, params=None, timeout=None, stream=False, allow_redirects=True):
+                    self.calls.append((url, params, allow_redirects))
+                    if url.endswith("/files/fixture-id") and params and params.get("fields"):
+                        return Response(data={"id": "fixture-id", "mimeType": "image/png", "size": str(len(payload))})
+                    return Response(status=302, headers={"Location": "https://example.invalid/file.png"})
+
+            session = UntrustedRedirectSession(payload)
+            try:
+                with self.assertRaisesRegex(DriveError, "approved HTTPS Google host"):
+                    DriveClient(session).download_template("MADURAI_TALK", Path(directory) / "downloaded.png")
+                self.assertEqual(len(session.calls), 2)
+                self.assertTrue(all(call[2] is False for call in session.calls))
             finally:
                 drive_adapter.TEMPLATE_MANIFEST["MADURAI_TALK"] = previous
 

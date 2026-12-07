@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import sys
 import tempfile
+from dataclasses import replace
 from types import SimpleNamespace
 import unittest
 
@@ -204,8 +205,46 @@ class OrchestratorTests(unittest.TestCase):
         self.assertTrue(all(row[5] == "" and row[6] == "reel" and row[7] == row[8] == "" for row in self.rows_written))
         self.assertEqual(len(self.uploads), 2)
         self.assertEqual(result["public_posts"], 0)
+        self.assertEqual(result["external_side_effects_verified"], 6)
+        self.assertFalse(result["external_mutation_uncertain"])
+        self.assertNotIn("append_result", result)
         self.assertEqual(self.ledger.transitions[-1][0], "PILOT_READBACK_VERIFIED")
         self.assertEqual(self.ledger.calls[-1][0], "lease_release")
+
+    def test_partial_second_brand_upload_is_journaled_and_handed_off_as_uncertain(self):
+        original_upload = self.services.upload_image
+
+        def fail_second_brand(brand, operating_date, fingerprint, image_path, expected_sha256):
+            if brand == "NEW_AREA_EXPRESS":
+                raise TimeoutError("provider timeout")
+            return original_upload(brand, operating_date, fingerprint, image_path, expected_sha256)
+
+        self.services = replace(self.services, upload_image=fail_second_brand)
+        result = run_nonpublishing_pilot(
+            PilotContext("2026-12-07", "T4", "partial-upload", ("https://www.dinamani.com/stories.rss",)),
+            self.services, now=self.now)
+        self.assertEqual(result["disposition"], "UNCERTAIN_DRIVE_STAGE")
+        self.assertEqual(result["failed_brand"], "NEW_AREA_EXPRESS")
+        self.assertEqual(result["verified_brands"], ["MADURAI_TALK"])
+        self.assertEqual(result["external_side_effects_verified"], 1)
+        self.assertTrue(result["external_mutation_uncertain"])
+        self.assertEqual(self.rows_written, [])
+        self.assertEqual(self.ledger.transitions[-1][0], "UNCERTAIN")
+
+    def test_orchestrator_holds_mismatched_pe_readback_and_sanitizes_provider_result(self):
+        def mismatched_append(_contract, rows):
+            observed = [list(row) for row in rows]
+            observed[0][1] = "unexpected-account"
+            return {"raw_provider_field": "must not escape"}, observed
+
+        self.services = replace(self.services, append_and_readback=mismatched_append)
+        result = run_nonpublishing_pilot(
+            PilotContext("2026-12-07", "T4", "bad-readback", ("https://www.dinamani.com/stories.rss",)),
+            self.services, now=self.now)
+        self.assertEqual(result["disposition"], "UNCERTAIN_PE_READBACK_MISMATCH")
+        self.assertEqual(result["readback_rows"], 4)
+        self.assertNotIn("raw_provider_field", str(result))
+        self.assertEqual(self.ledger.transitions[-1][0], "UNCERTAIN")
 
     def test_preflight_blocks_before_any_external_operation(self):
         self.services = PilotServices(**{**self.services.__dict__,

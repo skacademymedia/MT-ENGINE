@@ -1,4 +1,4 @@
-"""Dependency-injected, fail-closed V1.1 end-to-end pilot orchestrator.
+"""Dependency-injected, fail-closed V1.2 end-to-end nonpublishing orchestrator.
 
 No concrete shared-ledger, PE consumer, or live copy model is bundled because
 those owner-approved runtime services are not available in this repository.
@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Callable, Protocol
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from copy_builder import EditorialDraft, validate_copy_candidate
@@ -131,7 +132,7 @@ def run_nonpublishing_pilot(context: PilotContext, services: PilotServices,
         return {"disposition": "BLOCKED", "reason": "account, sequential ID, or media URL contract is incomplete", "external_side_effects": 0}
 
     observed = now or datetime.now(IST)
-    if observed.tzinfo is None:
+    if observed.tzinfo is None or observed.utcoffset() is None:
         return {"disposition": "BLOCKED", "reason": "trusted clock must be timezone-aware", "external_side_effects": 0}
     if observed.astimezone(IST).date().isoformat() != context.operating_date_ist:
         return {"disposition": "BLOCKED", "reason": "operating date differs from trusted Asia/Kolkata date", "external_side_effects": 0}
@@ -175,27 +176,111 @@ def _run_under_writer_lease(context: PilotContext, services: PilotServices, obse
 
     uploaded: dict[str, object] = {}
     media_by_brand: dict[str, str] = {}
-    services.ledger.transition(reservation, "PRE_DISPATCH", {"source_url": item.link, "fingerprint": fingerprint})
-    try:
-        for brand in BRANDS:
+    for brand in BRANDS:
+        asset_name = f"a3_{context.operating_date_ist}_{fingerprint[:20]}_{brand.lower()}.png"
+        services.ledger.transition(reservation, f"DRIVE_{brand}_PRE_DISPATCH", {
+            "source_url": item.link, "fingerprint": fingerprint, "asset_name": asset_name,
+        })
+        try:
             image_path = local_images[brand]
             asset = services.upload_image(brand, context.operating_date_ist, fingerprint,
                                           image_path, sha256_file(image_path))
             uploaded[brand] = asset
-            media_by_brand[brand] = services.verified_media_url(asset)
-    except Exception:
-        services.ledger.transition(reservation, "UNCERTAIN", {"source_url": item.link, "fingerprint": fingerprint})
-        raise
+            media_url = services.verified_media_url(asset)
+            parsed_media_url = urlparse(media_url) if isinstance(media_url, str) else None
+            if (parsed_media_url is None or parsed_media_url.scheme != "https" or
+                    not parsed_media_url.hostname or parsed_media_url.username is not None or
+                    parsed_media_url.password is not None):
+                raise ValueError("consumer media URL was not a verified HTTPS URL")
+            media_by_brand[brand] = media_url
+            services.ledger.transition(reservation, f"DRIVE_{brand}_READBACK_VERIFIED", {
+                "source_url": item.link, "fingerprint": fingerprint,
+                "drive_file_id": str(getattr(asset, "file_id", "")),
+                "image_sha256": str(getattr(asset, "sha256", sha256_file(image_path))),
+                "media_host": parsed_media_url.hostname,
+            })
+        except Exception:
+            services.ledger.transition(reservation, "UNCERTAIN", {
+                "source_url": item.link, "fingerprint": fingerprint,
+                "failed_stage": f"DRIVE_{brand}",
+                "verified_brands": ",".join(uploaded),
+            })
+            return {
+                "disposition": "UNCERTAIN_DRIVE_STAGE",
+                "operating_date_ist": context.operating_date_ist,
+                "slot": context.slot, "run_id": context.run_id,
+                "story_fingerprint": fingerprint,
+                "failed_brand": brand, "verified_brands": list(uploaded),
+                "drive_file_ids": [str(getattr(uploaded[name], "file_id", "")) for name in BRANDS if name in uploaded],
+                "public_posts": 0, "external_side_effects_verified": len(uploaded),
+                "external_mutation_uncertain": True,
+            }
 
-    staged = stage_four_rows(reservation.first_post_sequence, media_by_brand, copy.caption, copy.hashtags)
-    rows = [[row.post_id_candidate, row.account_id, row.media_link, row.caption, row.hashtags,
-             "", "reel", "", ""] for row in staged]
+    try:
+        staged = stage_four_rows(reservation.first_post_sequence, media_by_brand, copy.caption, copy.hashtags)
+        rows = [[row.post_id_candidate, row.account_id, row.media_link, row.caption, row.hashtags,
+                 "", "reel", "", ""] for row in staged]
+    except Exception:
+        services.ledger.transition(reservation, "DRIVE_STAGED_PE_ROW_VALIDATION_FAILED", {
+            "source_url": item.link, "fingerprint": fingerprint,
+            "failed_stage": "PE_ROW_VALIDATION", "drive_files_staged": str(len(uploaded)),
+        })
+        return {
+            "disposition": "HELD_PE_ROW_VALIDATION",
+            "operating_date_ist": context.operating_date_ist,
+            "slot": context.slot, "run_id": context.run_id,
+            "story_fingerprint": fingerprint,
+            "drive_file_ids": [str(getattr(uploaded[brand], "file_id", "")) for brand in BRANDS],
+            "public_posts": 0, "drive_files_staged": len(uploaded),
+            "external_side_effects_verified": len(uploaded),
+            "external_mutation_uncertain": False,
+        }
     services.ledger.transition(reservation, "PE_PRE_DISPATCH", {"source_url": item.link, "fingerprint": fingerprint})
     try:
         append_result, readback = services.append_and_readback(services.pe_contract, rows)
     except Exception:
-        services.ledger.transition(reservation, "UNCERTAIN", {"source_url": item.link, "fingerprint": fingerprint})
-        raise
+        services.ledger.transition(reservation, "UNCERTAIN", {
+            "source_url": item.link, "fingerprint": fingerprint,
+            "failed_stage": "PE_APPEND_OR_READBACK", "drive_files_staged": str(len(uploaded)),
+        })
+        return {
+            "disposition": "UNCERTAIN_PE_APPEND_OR_READBACK",
+            "operating_date_ist": context.operating_date_ist,
+            "slot": context.slot, "run_id": context.run_id,
+            "story_fingerprint": fingerprint,
+            "post_ids": [row[0] for row in rows],
+            "drive_file_ids": [str(getattr(uploaded[brand], "file_id", "")) for brand in BRANDS],
+            "public_posts": 0, "drive_files_staged": len(uploaded),
+            "external_side_effects_verified": len(uploaded),
+            "potential_pe_rows": len(rows), "external_mutation_uncertain": True,
+        }
+    normalized_readback = []
+    readback_shape_valid = True
+    try:
+        for observed_row in readback:
+            if not isinstance(observed_row, (list, tuple)) or len(observed_row) > len(EXPECTED_HEADERS):
+                readback_shape_valid = False
+                break
+            normalized_readback.append(list(observed_row) + [""] * (len(EXPECTED_HEADERS) - len(observed_row)))
+    except TypeError:
+        readback_shape_valid = False
+    if not readback_shape_valid or normalized_readback != rows:
+        services.ledger.transition(reservation, "UNCERTAIN", {
+            "source_url": item.link, "fingerprint": fingerprint,
+            "failed_stage": "PE_EXACT_READBACK", "readback_rows": str(len(readback)),
+            "drive_files_staged": str(len(uploaded)),
+        })
+        return {
+            "disposition": "UNCERTAIN_PE_READBACK_MISMATCH",
+            "operating_date_ist": context.operating_date_ist,
+            "slot": context.slot, "run_id": context.run_id,
+            "story_fingerprint": fingerprint,
+            "post_ids": [row[0] for row in rows],
+            "drive_file_ids": [str(getattr(uploaded[brand], "file_id", "")) for brand in BRANDS],
+            "readback_rows": len(readback), "public_posts": 0,
+            "drive_files_staged": len(uploaded), "external_side_effects_verified": len(uploaded),
+            "potential_pe_rows": len(rows), "external_mutation_uncertain": True,
+        }
     services.ledger.transition(reservation, "PILOT_READBACK_VERIFIED", {
         "source_url": item.link,
         "fingerprint": fingerprint,
@@ -211,10 +296,12 @@ def _run_under_writer_lease(context: PilotContext, services: PilotServices, obse
         "story_fingerprint": fingerprint,
         "post_ids": [row[0] for row in rows],
         "drive_file_ids": [str(getattr(uploaded[brand], "file_id", "")) for brand in BRANDS],
+        "image_sha256": {brand: str(getattr(uploaded[brand], "sha256", "")) for brand in BRANDS},
         "rows_read_back": len(readback),
         "public_posts": 0,
         "drive_files_staged": 2,
         "pe_rows_staged": 4,
-        "external_mutations": "two Drive assets and four isolated registry rows, each read back",
-        "append_result": append_result,
+        "external_side_effects_verified": 6,
+        "external_mutation_uncertain": False,
+        "append_reconciled": bool(append_result.get("reconciled", False)) if isinstance(append_result, dict) else False,
     }

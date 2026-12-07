@@ -62,6 +62,10 @@ def render(template: Path, output: Path, expected_sha256: str, expected_size: tu
            protected_boxes: tuple[Box, ...] = ()) -> None:
     if not features.check("raqm"):
         raise RenderError("Pillow RAQM/HarfBuzz/FriBidi support is required")
+    if supporting_text.strip():
+        raise RenderError("image artwork permits a headline only; supporting text belongs in the caption")
+    if not headline.strip():
+        raise RenderError("a nonempty Tamil headline is required")
     if sha256_file(template) != expected_sha256:
         raise RenderError("template SHA-256 does not match approved manifest")
     with Image.open(template) as source:
@@ -76,9 +80,7 @@ def render(template: Path, output: Path, expected_sha256: str, expected_size: tu
             raise RenderError("protected region is outside template bounds")
         if _overlaps(safe_box, protected):
             raise RenderError("text safe zone overlaps a protected brand region")
-    source_text = f"{headline}\n\n{supporting_text}".strip()
-    if not source_text:
-        raise RenderError("headline and supporting text cannot both be empty")
+    source_text = headline.strip()
     draw = ImageDraw.Draw(image)
     chosen = None
     for size in range(font_size, minimum_font_size - 1, -1):

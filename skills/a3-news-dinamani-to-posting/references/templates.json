@@ -1,6 +1,6 @@
 {
   "version": "owner-input-v1",
-  "source_note": "The continuation prompt reports that the owner/engineering discussion independently verified these Google Drive identities, dimensions and hashes. This executor has not yet downloaded or independently verified the bytes.",
+  "source_note": "On published Cloud revision 7, PNG bytes were fetched from the owner-supplied Drive file IDs through a bounded HTTPS redirect limited to drive.google.com and drive.usercontent.google.com. Both SHA-256 values and 1254x1254 dimensions match this owner-supplied manifest. Drive API metadata, canonical TEMPLATE_LIBRARY membership, and file ACLs remain unverified because ADC is invalid.",
   "templates": {
     "MADURAI_TALK": {
       "file_id": "1kiRFDK40PgAa8IaltSQfltL-Ve0LY3Ag",
@@ -17,6 +17,25 @@
       "upload_folder_id": "1b1uWxbXYq2QhbXCX1OJH7N5OBygi6Hun"
     }
   },
-  "safe_areas": null,
-  "safe_area_status": "MEASURE_AFTER_LIVE_TEMPLATE_READBACK"
+  "safe_areas": {
+    "MADURAI_TALK": {
+      "safe_box": {"left": 100, "top": 445, "right": 1154, "bottom": 1015},
+      "protected_regions": [
+        {"left": 0, "top": 0, "right": 1254, "bottom": 400},
+        {"left": 0, "top": 1050, "right": 1254, "bottom": 1254}
+      ],
+      "measurement_basis": "Manual coordinate-grid inspection plus synthetic Tamil headline render; half-open pixel bounds.",
+      "owner_approval": "PENDING"
+    },
+    "NEW_AREA_EXPRESS": {
+      "safe_box": {"left": 100, "top": 465, "right": 1154, "bottom": 1015},
+      "protected_regions": [
+        {"left": 0, "top": 0, "right": 1254, "bottom": 440},
+        {"left": 0, "top": 1040, "right": 1254, "bottom": 1254}
+      ],
+      "measurement_basis": "Manual coordinate-grid inspection plus synthetic Tamil headline render; half-open pixel bounds.",
+      "owner_approval": "PENDING"
+    }
+  },
+  "safe_area_status": "MEASURED_FROM_VERIFIED_BYTES; OWNER_REVIEW_PENDING"
 }
