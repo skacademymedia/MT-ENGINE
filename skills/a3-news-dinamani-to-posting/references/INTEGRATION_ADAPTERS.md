@@ -1,27 +1,37 @@
-# Integration Adapter Status — V1.2
+# Integration Adapter Status — V1.3
+
+This status describes the V1.3 code and current evidence. Historical V1.2/V1.1 run reports are retained under `reports/` and the consolidated archive.
 
 ## Dinamani RSS
 
-`scripts/feed_fetch_and_parse.py` accepts the exact versioned allowlist at `references/dinamani_feeds.json`, validates HTTPS and Dinamani hostnames, disables redirects, checks XML content type and a 5 MB bound, parses RSS 2.0 and timezone-aware `pubDate`, reads `content:encoded`, and never fetches an item URL. The official homepage RSS alternate and live feed were read-only verified on revision 7. The final clean-checkout 18:58 IST runner parsed 33 items, of which 32 had usable `content:encoded` bodies; one empty-body item is excluded by eligibility. Terms review did not establish public reuse rights.
+`scripts/feed_fetch_and_parse.py` accepts the versioned official RSS allowlist, disables redirects, checks XML type and a 5 MB bound, parses RSS 2.0 plus `content:encoded`, and never fetches an item URL. The V1.3 pilot requires only `https://www.dinamani.com/stories.rss`. A live read on 2026-12-07 at 22:00 IST parsed 34 items, of which 33 had approved RSS bodies; one item without a usable body was excluded. No article page was fetched.
 
 ## Copy and composition
 
-`scripts/copy_builder.py` validates a Tamil headline and detailed caption, one exact `Source: Dinamani` suffix, three distinct hashtags, internal fact IDs, and source overlap constraints. It retains editorial/rights review. `scripts/compose_brand_image.py` requires verified source bytes, exact hash/dimensions, measured safe and protected boxes, and RAQM Tamil shaping; any supporting text in the image is rejected. Actual owner-ID template PNG bytes matched the manifest hashes and dimensions. Safe boxes are measured in `references/templates.json`; visual synthetic renders passed clipping/brand review, with owner approval still pending.
+`scripts/copy_builder.py` validates Tamil copy, evidence IDs, one `Source: Dinamani` suffix, exactly three distinct hashtags, URL exclusion, and long source-span overlap. `scripts/live_provider_factory.py` requires a trusted editorial provider to classify stories, extract supported fact IDs, draft original Tamil copy, and verify every factual claim. No ChatGPT Work-to-Python provider binding is available here, so no live draft was generated or accepted. Internal drafting is authorized; public reuse remains separate.
 
-## Google Drive
+`scripts/compose_brand_image.py` retains the original template bytes and shapes Tamil headlines inside approved safe zones. V1.3 marks the measured zones approved for internal pilot only. Real template retrieval/rendering for this run remains blocked by missing OAuth. The existing synthetic render tests pass; no V1.3 live image is claimed.
 
-`scripts/google_api.py` loads ADC without printing token contents. On published revision 7 the local credential file is readable but has no recognized ADC type; both read-only adapters fail with `DefaultCredentialsError`. The environment status lists no runtime variables, secrets, or outbound identities. Direct unauthenticated Sheets and Drive metadata calls returned 403. Template bytes were independently obtained from owner-provided file IDs through a bounded Google-host redirect; no authenticated metadata, folder ACL, upload, or sharing change was verified or attempted.
+## Google Drive and Sheets
 
-`scripts/drive_adapter.py` verifies template ID/hash/MIME/dimensions, restricts media redirects to a bounded chain on approved HTTPS Google hosts, uploads deterministic PNGs only when an explicit isolated nonpublic destination contract is supplied, reconciles deterministic names, and verifies byte readback. Upload redirects become uncertain holds. It never changes sharing permissions. A Drive `webViewLink` is not assumed to be the PE's direct media URL.
+`scripts/google_api.py` provides explicit refreshable `authorized_user` credential loading for separate CODEX DRIVE and CODEX SHEETS bindings. It rejects client-secret-only JSON and does not fall back to malformed ADC. `scripts/drive_adapter.py` verifies template hashes/dimensions, checks private pilot folder/file ACLs, uploads deterministic PNGs, and verifies byte readback. `scripts/sheets_adapter.py` verifies template-library membership and production workbook metadata read-only, retains the strict production/PE adapter, and adds a separate disconnected test-sheet writer with exact four-row readback.
 
-## Google Sheets and PE
+The runtime has no usable OAuth bindings or owner-created pilot folders/Sheet, so authenticated Google metadata, file ACLs, upload, and row-write tests were not executed. The factory-backed pilot stopped with `GoogleCredentialBindingError` before any external mutation. The OAuth token endpoint was reachable (unauthenticated GET returned 404), which is not proof of authorization.
 
-`scripts/sheets_adapter.py` requires exact A:I headers, the four owner account IDs, sequential `POST_###` syntax, blank completion/music columns, literal `STATUS=reel`, and a verified isolated nonpublishing pilot contract. It reconciles exact existing rows and refuses partial or ambiguous handoffs. It hard-blocks the owner-reported production spreadsheet before writes. The V1.2 runner independently checks exact readback equality and does not emit raw provider responses. Unauthenticated metadata for the template library and PE workbook returned 403; actual headers, consumer behavior, and an isolated test destination remain unknown.
+## Durable News Skill state
 
-## Orchestrator and ledger
+`apps_script/Code.gs` uses `LockService.getScriptLock()` and a private ledger Sheet for date-scoped fencing, a one-writer lease, atomic unique story claims, a five-story daily quota, source hashes, idempotency keys, and provider outcome journal. `scripts/apps_script_ledger.py` accepts only a deployed contract response and advertises News Skill capabilities separately from global PE IDs. Redis and Broker are not dependencies.
 
-`scripts/run_once.py` can invoke a trusted installed `PilotServices` factory only in nonpublishing pilot mode and writes redacted machine/human audit records. No factory is registered in this runtime. `scripts/orchestrator.py` provides the service-injected one-story workflow, per-brand upload journaling, exact readback validation, and partial/uncertain outcomes. `scripts/ledger_contract.py` defines the required production contract. `tests/support/atomic_sqlite_fixture_ledger.py` supplies offline quota, sequence, concurrency, idempotency, and recovery tests only; it is explicitly not shared across Cloud tasks and is not coordinated with all PE writers.
+Python and Node mock tests exercise the client and ledger logic, including quota, duplicate, lease, and stale-fence behavior. No Apps Script deployment or real Sheet persistence/cross-run verification exists yet. Pending or uncertain reservations fail closed for manual reconciliation.
 
-## Cloud schedule
+## News Skill orchestrator and PE handoff
 
-The configured skill package lives in the repository, but no scheduler lookup, automation query, activation, or skill-to-schedule binding API is exposed here. The owner-reported automation ID remains unverified; ChatGPT UI access from the Cloud browser was blocked by the tunnel/security policy. No schedule was created, changed, duplicated, or activated.
+`scripts/news_skill_orchestrator.py` is independent from PE dispatch. After all owner-bound resources and the fact-checking copy provider are available, it reserves up to the remaining daily quota, journals before Drive/Sheet side effects, renders two headline-only PNGs per story, uploads privately, and stages four exact A:I test rows. Test IDs are date-scoped provisional values; the test `MEDIA_LINK` is a Drive download candidate. The accepted disposition is `NEWS_SKILL_PILOT_ACCEPTED__PE_CONSUMER_PENDING` after exact row readback.
+
+The PE reader/dispatch consumer is not in this repository. Its ability to accept private media URLs, static PNGs under `STATUS=reel`, and global sequential IDs is still pending. No production sheet write or public social post occurred.
+
+## Cloud setup and schedule
+
+The current published environment is restricted and running but lacks OAuth secret bindings plus `accounts.google.com` and `script.googleapis.com` in its allowed hosts. A draft will preserve current hosts and add the minimum Google/ChatGPT destinations with secure secret requirements. Draft saves require owner review and publication before those changes apply.
+
+The tools expose no ChatGPT scheduled-task lookup, skill binding, run history, or activation API. The existing task ID and four-slot paused state remain owner-reported; no task was changed, duplicated, or activated. The browser login attempt returned `ERR_TUNNEL_CONNECTION_FAILED`.

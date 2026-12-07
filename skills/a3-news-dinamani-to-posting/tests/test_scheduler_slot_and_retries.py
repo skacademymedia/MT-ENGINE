@@ -52,7 +52,7 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(payload["schema_version"], "a3-ne-run-manifest-v1")
             self.assertEqual(payload["run_id"], "audit-run")
             self.assertEqual(payload["result"]["disposition"], "OFFLINE_FIXTURE_PARSED")
-            self.assertIn("A3 News Engine V1.2 run audit", audit.read_text(encoding="utf-8"))
+            self.assertIn("A3 News Engine V1.3 run audit", audit.read_text(encoding="utf-8"))
             self.assertNotIn("குடிநீர்", manifest.read_text(encoding="utf-8"))
             if os.name == "posix":
                 self.assertEqual(stat.S_IMODE(manifest.stat().st_mode), 0o600)

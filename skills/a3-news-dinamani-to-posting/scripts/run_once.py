@@ -16,6 +16,9 @@ from zoneinfo import ZoneInfo
 from evaluate_and_deduplicate import story_fingerprint
 from feed_fetch_and_parse import FeedError, fetch_feed, parse_rss
 from orchestrator import PilotContext, PilotServices, run_nonpublishing_pilot
+from news_skill_orchestrator import (APPROVED_FEED, NewsSkillPilotContext,
+                                     NewsSkillPilotServices,
+                                     run_news_skill_nonpublishing_pilot)
 
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -24,7 +27,7 @@ RUN_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
-def _load_pilot_services(spec: str | None) -> PilotServices:
+def _load_pilot_services(spec: str | None) -> PilotServices | NewsSkillPilotServices:
     if not spec:
         raise RuntimeError("no verified nonpublishing provider factory is registered")
     module_name, separator, factory_name = spec.partition(":")
@@ -35,8 +38,8 @@ def _load_pilot_services(spec: str | None) -> PilotServices:
     if not callable(factory):
         raise RuntimeError("provider factory entrypoint is unavailable")
     services = factory()
-    if not isinstance(services, PilotServices):
-        raise RuntimeError("provider factory did not return the required PilotServices contract")
+    if not isinstance(services, (PilotServices, NewsSkillPilotServices)):
+        raise RuntimeError("provider factory did not return a supported News Skill pilot services contract")
     return services
 
 
@@ -72,7 +75,7 @@ def _repository_state() -> tuple[str, bool | None]:
 def _audit_text(manifest: dict) -> str:
     result = manifest["result"]
     lines = [
-        "A3 News Engine V1.2 run audit",
+        "A3 News Engine V1.3 run audit",
         f"Run ID: {manifest['run_id']}",
         f"Mode: {manifest['mode']}",
         f"Started (IST): {manifest['started_at_ist']}",
@@ -170,6 +173,8 @@ def main() -> int:
                 raise ValueError("manifest must contain a nonempty list of feed URLs")
             if len(set(feed_urls)) != len(feed_urls):
                 raise ValueError("feed manifest contains duplicate URLs")
+            if feed_urls != [APPROVED_FEED]:
+                raise ValueError("V1.3 pilot requires only the official Dinamani stories.rss feed")
             services = _load_pilot_services(args.services_factory)
         except Exception as exc:
             # Error class only: provider or credential exceptions can contain secret material.
@@ -178,9 +183,14 @@ def main() -> int:
                       "public_posts": 0, "external_side_effects": 0}
             _emit(args, args.mode, started, result)
             return 5
-        context = PilotContext(started.date().isoformat(), args.slot, args.run_id, tuple(feed_urls))
+        context = PilotContext(started.astimezone(IST).date().isoformat(), args.slot, args.run_id, tuple(feed_urls))
         try:
-            result = run_nonpublishing_pilot(context, services, now=started)
+            if isinstance(services, NewsSkillPilotServices):
+                news_context = NewsSkillPilotContext(context.operating_date_ist, args.slot,
+                                                     args.run_id, tuple(feed_urls))
+                result = run_news_skill_nonpublishing_pilot(news_context, services, now=started)
+            else:
+                result = run_nonpublishing_pilot(context, services, now=started)
         except Exception as exc:
             result = {"disposition": "FAILED_CLOSED", "reason_class": type(exc).__name__,
                       "public_posts": 0, "external_mutation_uncertain": True}
@@ -189,7 +199,11 @@ def main() -> int:
         _emit(args, args.mode, started, result)
         if result.get("disposition", "").startswith("UNCERTAIN"):
             return 6
-        return 0 if result.get("disposition") == "ISOLATED_NONPUBLISHING_PILOT_READBACK_VERIFIED" else 5
+        return 0 if result.get("disposition") in {
+            "ISOLATED_NONPUBLISHING_PILOT_READBACK_VERIFIED",
+            "NEWS_SKILL_PILOT_ACCEPTED__PE_CONSUMER_PENDING",
+            "NO_ELIGIBLE_STORY",
+        } else 5
 
     if args.services_factory:
         result = {"disposition": "BLOCKED", "reason": "provider factories are accepted only in NONPUBLISHING_PILOT mode", "external_side_effects": 0}

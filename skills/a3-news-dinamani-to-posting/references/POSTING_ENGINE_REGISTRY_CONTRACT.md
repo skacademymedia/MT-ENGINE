@@ -1,4 +1,14 @@
-# Posting Engine Registry Contract — V1.1
+# Posting Engine Registry Contract — V1.3
+
+## V1.3 scope split
+
+The V1.1 owner-specified **production** A:I contract below remains the downstream Posting Engine contract. V1.3 adds an independent News Skill test-sheet adapter and does not change PE polling, dispatch, or production code.
+
+- `SheetsClient.append_isolated_group` remains the strict PE-contract path; it requires verified status/media compatibility and a shared production ID allocator.
+- `SheetsClient.append_news_skill_test_rows` writes only to a separately named and owner-attested disconnected nonpublishing test Sheet. It validates the exact four account rows, `STATUS=reel`, three distinct hashtags, blank F/H/I, provisional date-scoped `POST_9YYYYMMDD01` IDs, and exact A:I readback.
+- The pilot's `https://drive.google.com/uc?export=download&id=...` URL is a candidate only. It is not evidence the actual PE can retrieve the private file. Literal `reel` is a test input and does not prove static-PNG support.
+- V1.3 pilot IDs are local to the isolated test sheet and are not globally allocated or valid production `POST_ID`s. The global allocator still must be coordinated with all production writers.
+- The accepted News Skill result is `NEWS_SKILL_PILOT_ACCEPTED__PE_CONSUMER_PENDING`; a later, separate PE intake test is required before production ingestion.
 
 ## Owner-specified destination and columns
 
@@ -24,10 +34,10 @@ The ID, tab, gid, and headers are owner instructions, not live metadata readback
 
 ## Safety and implementation
 
-`scripts/sheets_adapter.py` hard-blocks the owner-reported production spreadsheet ID before network access. A pilot writer additionally requires a distinct isolated target, evidence it cannot publish, exact headers, exact account IDs, `reel` static-image compatibility, sequential allocator, media URL semantics, and exact readback. It reconciles complete existing rows, refuses partial/ambiguous state, and never sets columns F, H, or I.
+`scripts/sheets_adapter.py` hard-blocks the owner-reported production spreadsheet ID before writes. The strict PE-bound writer requires a distinct isolated target, exact headers/account IDs, verified `reel` static-image compatibility, a shared sequential allocator, consumer media URL semantics, and exact readback. The separate News Skill test writer requires a disconnected owner-attested target and exact row readback, but deliberately does not claim those PE facts. Both paths reconcile complete existing rows, refuse partial/ambiguous state, and leave columns F, H, and I blank.
 
-`scripts/handoff_gate.py` creates only local row candidates. `scripts/orchestrator.py` calls an injected pilot interface after readiness and ledger gates; no live provider is configured. Tests use fake services and prove local validation and fail-closed behavior, not the actual Posting Engine consumer.
+`scripts/handoff_gate.py` creates local row candidates and date-scoped provisional IDs for private tests. `scripts/news_skill_orchestrator.py` executes the independent News Skill handoff after its own readiness and ledger gates. It never invokes the PE or publishes. Tests use fake services and prove local validation and fail-closed behavior, not the actual Posting Engine consumer.
 
 ## Unverified consumer facts
 
-The repository contains no PE reader, consumer, dispatch, trigger, or registry source. The live registry metadata and rows, account IDs, `POST_ID` global uniqueness scope, `reel` image compatibility, dispatch cadence, duplicate handling, failure behavior, and direct media URL contract are unknown. No safe isolated PE target was provided or discovered. Do not write test rows to the production sheet.
+The repository contains no PE reader, consumer, dispatch, trigger, or registry source. The live registry metadata, account mapping, global `POST_ID` uniqueness scope, `reel` image compatibility, dispatch cadence, duplicate handling, failure behavior, and direct media URL contract remain unverified. No actual isolated target has yet been owner-bound. Do not write test rows to the production sheet.

@@ -36,6 +36,17 @@ class LedgerCapabilities:
     all_pe_writers_share_allocator: bool
     atomic_run_lease: bool = False
 
+    def news_skill_blockers(self) -> tuple[str, ...]:
+        """Capabilities needed by the News Skill before PE ID allocation exists."""
+        checks = (
+            (self.shared_across_cloud_tasks, "ledger is not shared across Cloud task invocations"),
+            (self.atomic_story_claim, "daily story claims are not serialized atomically"),
+            (self.atomic_run_lease, "a concurrent invocation can enter the same ledger window"),
+            (self.durable_pre_dispatch_journal, "provider intents and outcomes are not durably journaled"),
+            (self.uncertainty_reconciliation, "uncertain provider writes cannot be held for reconciliation"),
+        )
+        return tuple(reason for passed, reason in checks if not passed)
+
     def production_blockers(self) -> tuple[str, ...]:
         checks = (
             (self.atomic_run_lease, "a concurrent invocation can enter the same ledger window"),

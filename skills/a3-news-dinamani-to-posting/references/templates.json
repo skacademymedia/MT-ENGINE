@@ -25,7 +25,7 @@
         {"left": 0, "top": 1050, "right": 1254, "bottom": 1254}
       ],
       "measurement_basis": "Manual coordinate-grid inspection plus synthetic Tamil headline render; half-open pixel bounds.",
-      "owner_approval": "PENDING"
+      "owner_approval": "APPROVED_INTERNAL_PILOT_ONLY"
     },
     "NEW_AREA_EXPRESS": {
       "safe_box": {"left": 100, "top": 465, "right": 1154, "bottom": 1015},
@@ -34,8 +34,8 @@
         {"left": 0, "top": 1040, "right": 1254, "bottom": 1254}
       ],
       "measurement_basis": "Manual coordinate-grid inspection plus synthetic Tamil headline render; half-open pixel bounds.",
-      "owner_approval": "PENDING"
+      "owner_approval": "APPROVED_INTERNAL_PILOT_ONLY"
     }
   },
-  "safe_area_status": "MEASURED_FROM_VERIFIED_BYTES; OWNER_REVIEW_PENDING"
+  "safe_area_status": "MEASURED_FROM_VERIFIED_BYTES; OWNER_APPROVED_FOR_INTERNAL_PILOT_ONLY"
 }

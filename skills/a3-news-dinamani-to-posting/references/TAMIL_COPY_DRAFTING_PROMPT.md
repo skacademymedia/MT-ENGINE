@@ -16,15 +16,15 @@ Return only one JSON object with this shape:
   "headline_ta": "",
   "supporting_text_ta": "",
   "caption_ta": "",
-  "hashtags": [],
+  "hashtags": ["#...", "#...", "#..."],
   "fact_ids": [],
   "uncertainties": [],
   "editorial_questions": []
 }
 ```
 
-Populate `fact_ids` with every supplied evidence ID used by the draft and no others. If no approved hashtag policy is supplied, leave `hashtags` empty. Keep `uncertainties` and `editorial_questions` internal; do not turn them into public assertions. Use `HOLD` if the material does not support a clear, accurate Tamil summary. Never set an approval, rights, or publication field to true.
+Populate `fact_ids` with every supplied evidence ID used by the draft and no others. The caption must carry the full relevant verified facts in original Tamil prose, end with exactly one `Source: Dinamani`, and contain no URL. Return exactly three distinct topical hashtag strings; the caller stores them in the separate A:I `HASHTAGS` column. Keep `uncertainties` and `editorial_questions` internal; do not turn them into public assertions. Use `HOLD` if the material does not support a clear, accurate Tamil summary. Never set an approval, rights, or publication field to true.
 
 ## Post-generation gate
 
-The calling workflow must parse the JSON, verify every fact ID against the provided evidence set, and validate Tamil text and source-span checks with `scripts/copy_builder.py`. A valid result remains `EDITORIAL_AND_RIGHTS_REVIEW_REQUIRED`. Human review and recorded reuse rights are required before any public artifact, Drive staging, or Posting Engine handoff.
+The calling workflow must parse the JSON, verify every fact ID against the provided evidence set, independently check every factual statement against the approved RSS body, and validate Tamil text, hashtag count, attribution, and source-span checks with `scripts/copy_builder.py`. Owner authorization permits internal drafting, private Drive staging, and disconnected nonpublishing test-sheet handoff. These steps do not establish syndication rights or authorize a public post; recorded reuse rights and separate go-live authorization remain required before public distribution.

@@ -12,7 +12,7 @@ import uuid
 from PIL import Image
 
 from compose_brand_image import Box
-from google_api import authorized_session
+from google_api import authorized_session, authorized_session_from_binding
 
 
 DRIVE_API = "https://www.googleapis.com/drive/v3"
@@ -136,6 +136,14 @@ class DriveClient:
                  "https://www.googleapis.com/auth/drive.readonly")
         return cls(authorized_session((scope,)))
 
+    @classmethod
+    def from_authorized_user_binding(cls, binding_name: str = "A3_NE_CODEX_DRIVE_OAUTH_JSON"):
+        # drive.readonly is needed for the pre-existing template bytes;
+        # drive.file limits mutation to files selected/created for this app.
+        scopes = ("https://www.googleapis.com/auth/drive.readonly",
+                  "https://www.googleapis.com/auth/drive.file")
+        return cls(authorized_session_from_binding(binding_name, scopes))
+
     def _get_metadata(self, file_id: str) -> dict:
         response = self._get_google_resource(
             f"{DRIVE_API}/files/{quote(file_id, safe='')}",
@@ -143,6 +151,42 @@ class DriveClient:
         if response.status_code != 200:
             raise DriveError(f"Drive metadata read failed with HTTP {response.status_code}")
         return response.json()
+
+    def _access_metadata(self, file_id: str) -> dict:
+        response = self._get_google_resource(
+            f"{DRIVE_API}/files/{quote(file_id, safe='')}",
+            params={"fields": "id,mimeType,parents,capabilities(canAddChildren),permissions(type,role,domain,allowFileDiscovery,permissionDetails(inherited))"},
+            timeout=30)
+        if response.status_code != 200:
+            raise DriveError(f"Drive ACL metadata read failed with HTTP {response.status_code}")
+        return response.json()
+
+    @staticmethod
+    def _require_nonpublic_permissions(metadata: dict) -> None:
+        permissions = metadata.get("permissions")
+        if not isinstance(permissions, list):
+            raise DriveError("Drive API did not return ACL metadata needed to verify a private pilot target")
+        for permission in permissions:
+            if not isinstance(permission, dict):
+                raise DriveError("Drive permission metadata is malformed")
+            if permission.get("type") in {"anyone", "domain"} or permission.get("domain"):
+                raise DriveError("Drive pilot destination or asset has public or domain-wide access")
+
+    def verify_private_pilot_folder(self, folder_id: str) -> str:
+        metadata = self._access_metadata(folder_id)
+        if metadata.get("mimeType") != "application/vnd.google-apps.folder":
+            raise DriveError("Pilot upload destination is not a Drive folder")
+        if metadata.get("capabilities", {}).get("canAddChildren") is not True:
+            raise DriveError("Authorized Google identity cannot write into the pilot Drive folder")
+        self._require_nonpublic_permissions(metadata)
+        return "DRIVE_FOLDER_PRIVATE_WRITE_ACCESS_VERIFIED"
+
+    def verify_private_pilot_asset(self, file_id: str, expected_parent_id: str) -> str:
+        metadata = self._access_metadata(file_id)
+        if metadata.get("mimeType") != "image/png" or expected_parent_id not in metadata.get("parents", []):
+            raise DriveError("Pilot image metadata does not match its expected folder or MIME type")
+        self._require_nonpublic_permissions(metadata)
+        return "DRIVE_ASSET_PRIVATE_ACCESS_VERIFIED"
 
     def _download_bytes(self, file_id: str) -> bytes:
         response = self._get_google_resource(
@@ -288,3 +332,10 @@ class DriveClient:
             raise DriveError("The Posting Engine consumer contract is not verified")
         # Do not guess from webViewLink. A consumer-specific URL must be supplied by the verified PE contract.
         raise DriveError("A verified PE media URL formatter must be implemented from the consumer contract")
+
+    @staticmethod
+    def candidate_test_download_url(asset: UploadedAsset) -> str:
+        """Build a pilot-only candidate URL; it is not PE compatibility evidence."""
+        if not asset.file_id or not re.fullmatch(r"[A-Za-z0-9_-]+", asset.file_id):
+            raise DriveError("Drive asset ID is not valid for a candidate test URL")
+        return f"https://drive.google.com/uc?export=download&id={quote(asset.file_id, safe='')}"
