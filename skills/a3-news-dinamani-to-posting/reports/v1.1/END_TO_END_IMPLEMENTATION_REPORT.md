@@ -23,7 +23,7 @@
 
 | Gate | Result | Evidence / blocker |
 |---|---|---|
-| P01 Cloud and authorized read-only APIs | **Partial / fail** | Published revision 3 current and enforced; Dinamani feed works. ADC is invalid; authenticated Google read failed. |
+| P01 Cloud and authorized read-only APIs | **Partial / fail** | Latest published revision 5 is current and enforced; Dinamani feed works. On revision 5 ADC returns `DefaultCredentialsError`; unauthenticated Sheets read returns 403. |
 | P02 Source | **Partial** | Official RSS endpoint and `content:encoded` validated. Rights for public reuse remain unverified. |
 | P03 Templates | **Blocked** | Original PNG bytes/hash/brand/dimensions and measured safe areas unavailable. |
 | P04 Caption | **Code-tested** | Validator enforces Tamil and exact suffix/hashtags; no live article caption generated or editorially approved. |
@@ -49,4 +49,8 @@ Implementation commit `7c824a6b52c19af82b81182581e081c02b1054fb` (`Implement gua
 
 The release-evidence commit `57e1192bfc43726224039f5ef6e158635c01fadf` was also pushed and read back from `origin main`. Workspace traversal found one project checkout at `/workspace/MT-ENGINE` with an unambiguous GitHub origin; `.venvs` are dependency environments, `attachments` are task inputs, `/workspace/.git` is empty metadata rather than a checkout, and the remaining directories are support/cache areas.
 
-Cloud onboarding draft revision 2 was saved and read back with the repository pin `57e1192bfc43726224039f5ef6e158635c01fadf`. The existing install/start instructions and restricted egress list were preserved; no secrets or new egress domains were added. The draft is based on published revision 3 and reports `requires_publish=true`. Saving it does not publish or apply it. The effective runtime remains the already-published revision 3.
+Cloud onboarding draft revision 2 had been saved and read back with the repository pin `57e1192bfc43726224039f5ef6e158635c01fadf`; that draft was based on published revision 3. The later environment publication is now verified as revision 5 below.
+
+## Latest revision 5 continuation check
+
+After the environment restarted, status reported observed/current spec revision 5 with source and latest-published version matching `cecfgver_6b169722e05c8193ac21ea8327569243`. Restricted egress remains enforced for the expected Dinamani/Google hosts, but outbound identities, secrets, and runtime variables remain empty. Revision 5 read-only RSS run `spec5-live-read` at 17:08 IST parsed 32 items with approved body fields and zero side effects; digest `1f5a61b2a701c59877e2f5bae2f278d436f28f99547dffc175e132bf1f20a897`. Google ADC returned `DefaultCredentialsError`; unauthenticated Sheets returned 403; Drive download redirected to `drive.usercontent.google.com` (not followed). The 56 offline tests passed again. PE consumer, verified templates, shared production ledger, and schedule binding remain unavailable.

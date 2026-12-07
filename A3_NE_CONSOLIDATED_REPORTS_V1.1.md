@@ -55,7 +55,7 @@ The owner authorizes source implementation, tests, authorized read-only live che
 
 ## Cloud environment
 
-`cloud_environment.environment_status` returned a connected, running environment with `observations_current=true`. The observed spec revision matches revision 3. Both `source_config_version_id` and `latest_published_config_version_id` identify the published version ending `cecfgver_6b1680ce1b908193ac62d70208c3c785`. Restricted network policy is `enforced`. Its custom host allowlist includes `dinamani.com`, `www.dinamani.com`, `docs.google.com`, `drive.google.com`, `www.googleapis.com`, `sheets.googleapis.com`, and `oauth2.googleapis.com`. Status lists no runtime variables, secrets, or outbound identities. The Cloud version is current, but no Google identity is bound in that status.
+An earlier task readback showed revision 3; the latest continuation readback replaces that state. `cloud_environment.environment_status` returned connected/running with `observations_current=true`, matching observed spec revision 5. Both `source_config_version_id` and `latest_published_config_version_id` identify the published version ending `cecfgver_6b169722e05c8193ac21ea8327569243`. Restricted network policy is `enforced`. Its custom host allowlist includes `dinamani.com`, `www.dinamani.com`, `docs.google.com`, `drive.google.com`, `www.googleapis.com`, `sheets.googleapis.com`, and `oauth2.googleapis.com`. Status lists no runtime variables, secrets, or outbound identities. The Cloud version is current, but no Google identity is bound.
 
 ## Dinamani source/index/feed
 
@@ -78,6 +78,10 @@ The owner authorizes source implementation, tests, authorized read-only live che
 ## Acceptance result
 
 P01 is **partial / not accepted**: current published Cloud revision and Dinamani HTTPS/RSS access are verified, but authenticated read-only Google access is not. The shortest next step is to bind a valid authorized ADC identity in Cloud environment settings (do not send credentials in chat), then rerun Drive and Sheets read-only checks. If using Drive's shared-file download redirect, separately review narrowly scoped access to `drive.usercontent.google.com`; authenticated API access remains preferable.
+
+## Revision 5 continuation check
+
+On the newly published revision 5, read-only run `spec5-live-read` at `2026-12-07T17:08:10+05:30` parsed 32 feed items, all with approved body fields; fingerprint-set SHA-256 was `1f5a61b2a701c59877e2f5bae2f278d436f28f99547dffc175e132bf1f20a897`. It performed zero external side effects. The same revision's read-only Google check returned ADC `DefaultCredentialsError`, unauthenticated Sheets HTTP 403, and Drive download HTTP 303 to `drive.usercontent.google.com`; no redirect was followed and no metadata or file bytes were read. The 56-test suite passed on this checkout after the revision restart.
 
 <a id="report-3"></a>
 
@@ -200,7 +204,7 @@ After valid ADC and read-only metadata checks: verify exact source template hash
 
 Available Cloud tools can read current environment status and save configuration drafts. They do not expose automation lookup, schedule state, task prompt, skill-runner binding, execution history, activation, or supported bridge APIs. The repository contains no scheduler integration. Thus the automation's existence, paused status, time zone, prompt, attached code revision, identity, ledger connection, retries/overlap rules, and permission scope remain owner-reported rather than verified.
 
-The current published Cloud environment is running revision 3 with enforced restricted egress, but status reports no Google identity, secrets, or runtime variables. It does not prove that the ChatGPT automation can execute the skill or use this environment.
+The latest readback shows published Cloud spec revision 5, current and running with enforced restricted egress, but no Google identity, secrets, or runtime variables. It does not prove that the ChatGPT automation can execute the skill or use this environment.
 
 ## Safety decision
 
@@ -239,7 +243,7 @@ Use a supported schedule/automation management surface to read the existing task
 
 | Gate | Result | Evidence / blocker |
 |---|---|---|
-| P01 Cloud and authorized read-only APIs | **Partial / fail** | Published revision 3 current and enforced; Dinamani feed works. ADC is invalid; authenticated Google read failed. |
+| P01 Cloud and authorized read-only APIs | **Partial / fail** | Latest published revision 5 is current and enforced; Dinamani feed works. On revision 5 ADC returns `DefaultCredentialsError`; unauthenticated Sheets read returns 403. |
 | P02 Source | **Partial** | Official RSS endpoint and `content:encoded` validated. Rights for public reuse remain unverified. |
 | P03 Templates | **Blocked** | Original PNG bytes/hash/brand/dimensions and measured safe areas unavailable. |
 | P04 Caption | **Code-tested** | Validator enforces Tamil and exact suffix/hashtags; no live article caption generated or editorially approved. |
@@ -265,7 +269,11 @@ Implementation commit `7c824a6b52c19af82b81182581e081c02b1054fb` (`Implement gua
 
 The release-evidence commit `57e1192bfc43726224039f5ef6e158635c01fadf` was also pushed and read back from `origin main`. Workspace traversal found one project checkout at `/workspace/MT-ENGINE` with an unambiguous GitHub origin; `.venvs` are dependency environments, `attachments` are task inputs, `/workspace/.git` is empty metadata rather than a checkout, and the remaining directories are support/cache areas.
 
-Cloud onboarding draft revision 2 was saved and read back with the repository pin `57e1192bfc43726224039f5ef6e158635c01fadf`. The existing install/start instructions and restricted egress list were preserved; no secrets or new egress domains were added. The draft is based on published revision 3 and reports `requires_publish=true`. Saving it does not publish or apply it. The effective runtime remains the already-published revision 3.
+Cloud onboarding draft revision 2 had been saved and read back with the repository pin `57e1192bfc43726224039f5ef6e158635c01fadf`; that draft was based on published revision 3. The later environment publication is now verified as revision 5 below.
+
+## Latest revision 5 continuation check
+
+After the environment restarted, status reported observed/current spec revision 5 with source and latest-published version matching `cecfgver_6b169722e05c8193ac21ea8327569243`. Restricted egress remains enforced for the expected Dinamani/Google hosts, but outbound identities, secrets, and runtime variables remain empty. Revision 5 read-only RSS run `spec5-live-read` at 17:08 IST parsed 32 items with approved body fields and zero side effects; digest `1f5a61b2a701c59877e2f5bae2f278d436f28f99547dffc175e132bf1f20a897`. Google ADC returned `DefaultCredentialsError`; unauthenticated Sheets returned 403; Drive download redirected to `drive.usercontent.google.com` (not followed). The 56 offline tests passed again. PE consumer, verified templates, shared production ledger, and schedule binding remain unavailable.
 
 ## Historical V1.0 consolidated report
 

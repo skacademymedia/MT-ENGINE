@@ -12,7 +12,7 @@
 
 Available Cloud tools can read current environment status and save configuration drafts. They do not expose automation lookup, schedule state, task prompt, skill-runner binding, execution history, activation, or supported bridge APIs. The repository contains no scheduler integration. Thus the automation's existence, paused status, time zone, prompt, attached code revision, identity, ledger connection, retries/overlap rules, and permission scope remain owner-reported rather than verified.
 
-The current published Cloud environment is running revision 3 with enforced restricted egress, but status reports no Google identity, secrets, or runtime variables. It does not prove that the ChatGPT automation can execute the skill or use this environment.
+The latest readback shows published Cloud spec revision 5, current and running with enforced restricted egress, but no Google identity, secrets, or runtime variables. It does not prove that the ChatGPT automation can execute the skill or use this environment.
 
 ## Safety decision
 

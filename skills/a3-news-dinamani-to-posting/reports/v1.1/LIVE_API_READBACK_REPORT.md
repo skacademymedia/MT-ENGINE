@@ -5,7 +5,7 @@
 
 ## Cloud environment
 
-`cloud_environment.environment_status` returned a connected, running environment with `observations_current=true`. The observed spec revision matches revision 3. Both `source_config_version_id` and `latest_published_config_version_id` identify the published version ending `cecfgver_6b1680ce1b908193ac62d70208c3c785`. Restricted network policy is `enforced`. Its custom host allowlist includes `dinamani.com`, `www.dinamani.com`, `docs.google.com`, `drive.google.com`, `www.googleapis.com`, `sheets.googleapis.com`, and `oauth2.googleapis.com`. Status lists no runtime variables, secrets, or outbound identities. The Cloud version is current, but no Google identity is bound in that status.
+An earlier task readback showed revision 3; the latest continuation readback replaces that state. `cloud_environment.environment_status` returned connected/running with `observations_current=true`, matching observed spec revision 5. Both `source_config_version_id` and `latest_published_config_version_id` identify the published version ending `cecfgver_6b169722e05c8193ac21ea8327569243`. Restricted network policy is `enforced`. Its custom host allowlist includes `dinamani.com`, `www.dinamani.com`, `docs.google.com`, `drive.google.com`, `www.googleapis.com`, `sheets.googleapis.com`, and `oauth2.googleapis.com`. Status lists no runtime variables, secrets, or outbound identities. The Cloud version is current, but no Google identity is bound.
 
 ## Dinamani source/index/feed
 
@@ -28,3 +28,7 @@
 ## Acceptance result
 
 P01 is **partial / not accepted**: current published Cloud revision and Dinamani HTTPS/RSS access are verified, but authenticated read-only Google access is not. The shortest next step is to bind a valid authorized ADC identity in Cloud environment settings (do not send credentials in chat), then rerun Drive and Sheets read-only checks. If using Drive's shared-file download redirect, separately review narrowly scoped access to `drive.usercontent.google.com`; authenticated API access remains preferable.
+
+## Revision 5 continuation check
+
+On the newly published revision 5, read-only run `spec5-live-read` at `2026-12-07T17:08:10+05:30` parsed 32 feed items, all with approved body fields; fingerprint-set SHA-256 was `1f5a61b2a701c59877e2f5bae2f278d436f28f99547dffc175e132bf1f20a897`. It performed zero external side effects. The same revision's read-only Google check returned ADC `DefaultCredentialsError`, unauthenticated Sheets HTTP 403, and Drive download HTTP 303 to `drive.usercontent.google.com`; no redirect was followed and no metadata or file bytes were read. The 56-test suite passed on this checkout after the revision restart.

@@ -13,7 +13,7 @@ The owner says one paused ChatGPT task already contains these four triggers: `Au
 
 ## Current Cloud evidence
 
-The current selected environment is connected and running; its current observed spec revision matches revision 3. Its source and latest published version are the same version, ending `cecfgver_6b1680ce1b908193ac62d70208c3c785`. Restricted egress is enforced and allows the approved Dinamani, Drive, Sheets, Google APIs, and OAuth hostnames, plus the package-manager preset. The environment status lists no runtime variables, secrets, or outbound identities. Egress configuration did not make ADC valid; local ADC was rejected before authenticated requests and unauthenticated Sheets returned HTTP 403.
+The current selected environment is connected and running; its observed spec revision matches revision 5. Its source and latest published version are the same version, ending `cecfgver_6b169722e05c8193ac21ea8327569243`. Restricted egress is enforced and allows the approved Dinamani, Drive, Sheets, Google APIs, and OAuth hostnames, plus the package-manager preset. The environment status lists no runtime variables, secrets, or outbound identities. A read-only test on revision 5 still returns `DefaultCredentialsError` from ADC and HTTP 403 for unauthenticated Sheets metadata. No Google identity is bound.
 
 The onboarding draft remains a saved revision based on the currently published version and pins the old repository commit. It is not an effective runtime change. The running environment matches the published version, but it has no provider binding for the required Google identity, shared ledger, or schedule execution.
 
