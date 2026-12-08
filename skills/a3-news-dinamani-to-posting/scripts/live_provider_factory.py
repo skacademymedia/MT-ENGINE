@@ -132,7 +132,7 @@ def create_news_skill_pilot_services() -> NewsSkillPilotServices:
     pilot_sheet = sheets.verify_news_skill_pilot_sheet(isolated_sheet_id, sheet_tab,
         "OWNER_CONFIRMED_DISCONNECTED_NONPUBLISHING")
 
-    ledger = AppsScriptLedger(sheets.session, _required("A3_NE_LEDGER_SCRIPT_ID"))
+    ledger = AppsScriptLedger(sheets.session, _required("A3_NE_LEDGER_DEPLOYMENT_ID"))
     ledger.verify_remote()
     copy_provider = _load_copy_provider()
     tamil_font = _tamil_font()

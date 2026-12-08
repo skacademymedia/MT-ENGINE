@@ -28,16 +28,19 @@ class NewsStoryClaim:
 class AppsScriptLedger:
     """All state transitions are executed by one locked, deployed Apps Script."""
 
-    def __init__(self, session, script_id: str):
-        if not script_id or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for char in script_id):
-            raise AppsScriptLedgerError("A valid Apps Script ID binding is required")
+    def __init__(self, session, deployment_id: str):
+        if not deployment_id or any(char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-" for char in deployment_id):
+            raise AppsScriptLedgerError("A valid Apps Script executable deployment ID is required")
         self.session = session
-        self.script_id = script_id
+        self.deployment_id = deployment_id
         self._leases: dict[str, dict[str, str]] = {}
         self.capabilities = LedgerCapabilities(False, False, False, False, False, False, False)
 
     def _run(self, command: dict) -> dict:
-        url = f"{SCRIPT_API}/{quote(self.script_id, safe='')}:run"
+        # The Execution API path parameter is named scriptId, but Google's
+        # discovery contract requires a Deployment ID for executable APIs
+        # deployed from the new Apps Script IDE.
+        url = f"{SCRIPT_API}/{quote(self.deployment_id, safe='')}:run"
         try:
             response = self.session.post(url, json={
                 "function": "runLedgerCommand",

@@ -121,6 +121,17 @@ class DriveCandidateUrlTests(unittest.TestCase):
 
 
 class AppsScriptLedgerTests(unittest.TestCase):
+    def test_execution_api_uses_deployment_id_in_scripts_run_path(self):
+        session = _ScriptSession({"ready": True, "schema": "a3-news-skill-ledger-v1",
+            "lock": "SCRIPT_LOCK", "timezone": "Asia/Kolkata",
+            "spreadsheetId": "isolated-ledger-id", "spreadsheetTitle": "A3 NEWS SKILL LEDGER - PRIVATE daily"})
+        ledger = AppsScriptLedger(session, "deployment-id-123")
+        ledger.verify_remote()
+        self.assertEqual(
+            session.calls[0][0],
+            "https://script.googleapis.com/v1/scripts/deployment-id-123:run",
+        )
+
     def test_remote_lock_contract_enables_news_quota_but_not_global_ids(self):
         session = _ScriptSession({"ready": True, "schema": "a3-news-skill-ledger-v1",
             "lock": "SCRIPT_LOCK", "timezone": "Asia/Kolkata",
