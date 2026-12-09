@@ -60,3 +60,11 @@ The existing five-story daily quota and accepted private artifacts were preserve
 - [`codex_native_pipeline_audit.txt`](/workspace/A3_NEWS_ENGINE_CODEX_NATIVE_INTEGRATION_2026-12-09/evidence/codex_native_pipeline_audit.txt)
 - [`codex_editorial_weather_candidate.json`](/workspace/A3_NEWS_ENGINE_CODEX_NATIVE_INTEGRATION_2026-12-09/evidence/codex_editorial_weather_candidate.json)
 - [`post_run_live_readback.json`](/workspace/A3_NEWS_ENGINE_CODEX_NATIVE_INTEGRATION_2026-12-09/evidence/post_run_live_readback.json)
+
+## December 9 Apps Script scope closure update
+
+The updated Sheets authorized-user value was present in Cloud revision 44, structurally valid, and refreshed successfully. The OAuth refresh response confirmed all requested scopes: `spreadsheets`, `script.projects`, `script.deployments`, and `script.processes`. Authenticated read-only checks returned HTTP 200 for Sheets metadata, Apps Script project GET, deployments.list, and processes.list. `processes.list` returned one record with `pageSize=1`; the earlier 403 is resolved.
+
+Read-only ledger ping/state still shows five accepted stories for 2026-12-09 IST, all accepted and `uncertain=false`. The isolated Sheet has twenty data rows matching the acceptance manifest. All ten private PNGs (five per brand) were re-downloaded and match the accepted SHA-256 values, file metadata, parent folders, and private ACL. No quota mutation, pilot write, production registry write, schedule change, or public post occurred.
+
+The remaining production blockers are separate: the actual Posting Engine contract and dispatch hold, shared production ID allocation, downstream media access and uppercase `REEL` semantics, a genuine Codex Cloud scheduled-agent capability, and documentary source reuse rights remain unverified. Full sanitized results are in [`apps_script_processes_scope_closure.json`](/workspace/A3_NEWS_ENGINE_CODEX_NATIVE_INTEGRATION_2026-12-09/evidence/apps_script_processes_scope_closure.json).
