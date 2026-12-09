@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -16,7 +16,7 @@ from evaluate_and_deduplicate import EditorialDecision
 from feed_fetch_and_parse import FeedItem
 from google_api import GoogleAuthUnavailable, GoogleCredentialBindingError, authorized_session_from_binding
 from handoff_gate import provisional_test_sequence
-from ledger_contract import LedgerCapabilities
+from ledger_contract import (LedgerCapabilities, RECONCILED_NO_EXTERNAL_EFFECT_STATE)
 from news_skill_orchestrator import (APPROVED_FEED, NewsSkillPilotContext,
                                      NewsSkillPilotServices,
                                      run_news_skill_nonpublishing_pilot)
@@ -151,6 +151,35 @@ class AppsScriptLedgerTests(unittest.TestCase):
             ledger.verify_remote()
         self.assertNotIn("secret-token-value", str(raised.exception))
 
+    def test_no_effect_reconciliation_requires_evidence_and_uses_a_new_lease(self):
+        fingerprint = "a" * 64
+        ledger = AppsScriptLedger(_ScriptSession({}), "deployment-id-123")
+        ledger._state = Mock(return_value={"stories": {fingerprint: {"ordinal": 2, "state": "UNCERTAIN_SHEET_READBACK"}}})
+        ledger.acquire_writer_lease = Mock(return_value=True)
+        ledger.begin_run = Mock()
+        ledger.journal = Mock()
+        ledger.release_writer_lease = Mock()
+        evidence = {"reconciliation_ref": "acceptance-check-1",
+            "reconciliation_method": "isolated readback",
+            "reconciliation_notes": "No provider writes were made during the isolated test.",
+            "provider_effects": "none_verified"}
+        result = ledger.reconcile_no_external_effect("2020-01-01", "T2", "reconcile-1", fingerprint, evidence)
+        self.assertEqual(result, RECONCILED_NO_EXTERNAL_EFFECT_STATE)
+        claim = ledger.journal.call_args.args[0]
+        self.assertEqual(claim.story_ordinal, 2)
+        self.assertEqual(ledger.journal.call_args.args[2], RECONCILED_NO_EXTERNAL_EFFECT_STATE)
+        ledger.release_writer_lease.assert_called_once_with("2020-01-01", "T2", "reconcile-1")
+
+    def test_no_effect_reconciliation_rejects_incomplete_evidence_before_writes(self):
+        fingerprint = "b" * 64
+        ledger = AppsScriptLedger(_ScriptSession({}), "deployment-id-123")
+        ledger._state = Mock(return_value={"stories": {fingerprint: {"ordinal": 1, "state": "UNCERTAIN_UPLOAD"}}})
+        ledger.acquire_writer_lease = Mock(return_value=True)
+        with self.assertRaisesRegex(AppsScriptLedgerError, "requires a reference"):
+            ledger.reconcile_no_external_effect("2020-01-01", "T1", "reconcile-2", fingerprint,
+                {"provider_effects": "none_verified"})
+        ledger.acquire_writer_lease.assert_not_called()
+
 
 class _MemoryLedger:
     capabilities = LedgerCapabilities(True, True, False, True, True, False, True)
@@ -238,6 +267,19 @@ class NewsSkillOrchestratorTests(unittest.TestCase):
             now=datetime(2026, 12, 7, 12, 30, tzinfo=timezone.utc))
         self.assertEqual(result["disposition"], "HELD_PENDING_RECONCILIATION")
         self.assertEqual(calls, [])
+
+    def test_reconciled_no_effect_story_does_not_block_or_repeat(self):
+        services, ledger, uploaded = self._services()
+        ledger.states["d" * 64] = RECONCILED_NO_EXTERNAL_EFFECT_STATE
+        calls = []
+        services = NewsSkillPilotServices(**{**services.__dict__,
+            "fetch_feed": lambda _url: calls.append(1) or []})
+        context = NewsSkillPilotContext("2026-12-07", "T4", "reconciled-4", (APPROVED_FEED,))
+        result = run_news_skill_nonpublishing_pilot(context, services,
+            now=datetime(2026, 12, 7, 12, 30, tzinfo=timezone.utc))
+        self.assertEqual(result["disposition"], "NO_ELIGIBLE_STORY")
+        self.assertEqual(calls, [1])
+        self.assertEqual(uploaded, [])
 
     def test_unapproved_feed_is_rejected_before_provider_calls(self):
         services, _ledger, _uploaded = self._services()

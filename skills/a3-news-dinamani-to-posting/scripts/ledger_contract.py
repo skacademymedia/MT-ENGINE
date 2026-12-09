@@ -9,6 +9,10 @@ class LedgerError(RuntimeError):
     pass
 
 
+NEWS_SKILL_ACCEPTED_STATE = "NEWS_SKILL_ACCEPTED_PE_CONSUMER_PENDING"
+RECONCILED_NO_EXTERNAL_EFFECT_STATE = "RECONCILED_NO_EXTERNAL_EFFECT"
+
+
 def format_post_id(sequence: int) -> str:
     if not isinstance(sequence, int) or sequence < 1:
         raise LedgerError("POST_ID sequence must be a positive integer")

@@ -14,7 +14,8 @@ from compose_brand_image import render, sha256_file
 from evaluate_and_deduplicate import EditorialDecision, select_new, story_fingerprint
 from feed_fetch_and_parse import FeedItem
 from handoff_gate import provisional_test_sequence, stage_four_rows
-from ledger_contract import LedgerCapabilities
+from ledger_contract import (LedgerCapabilities, NEWS_SKILL_ACCEPTED_STATE,
+                             RECONCILED_NO_EXTERNAL_EFFECT_STATE)
 from sheets_adapter import NewsSkillPilotSheetContract
 
 
@@ -22,7 +23,8 @@ IST = ZoneInfo("Asia/Kolkata")
 APPROVED_FEED = "https://www.dinamani.com/stories.rss"
 BRANDS = ("MADURAI_TALK", "NEW_AREA_EXPRESS")
 ACCOUNTS = ("ACC_01", "ACC_02", "ACC_03", "ACC_04")
-FINAL_STORY_STATES = {"NEWS_SKILL_ACCEPTED_PE_CONSUMER_PENDING"}
+FINAL_STORY_STATES = {NEWS_SKILL_ACCEPTED_STATE}
+RESOLVED_STORY_STATES = FINAL_STORY_STATES | {RECONCILED_NO_EXTERNAL_EFFECT_STATE}
 
 
 class NewsSkillError(RuntimeError):
@@ -105,7 +107,7 @@ def run_news_skill_nonpublishing_pilot(context: NewsSkillPilotContext,
     try:
         services.ledger.begin_run(context.operating_date_ist, context.slot, context.run_id)
         prior_states = services.ledger.story_states(context.operating_date_ist)
-        pending = {key: state for key, state in prior_states.items() if state not in FINAL_STORY_STATES}
+        pending = {key: state for key, state in prior_states.items() if state not in RESOLVED_STORY_STATES}
         if pending:
             return _base_result("HELD_PENDING_RECONCILIATION", context,
                 pending_story_count=len(pending), public_posts=0,

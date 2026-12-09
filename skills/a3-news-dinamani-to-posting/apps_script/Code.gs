@@ -125,11 +125,28 @@ function a3Begin_(sheet, props, command) {
   return {started: true};
 }
 
+function a3NormalizeDateCell_(value, timeZone) {
+  if (value instanceof Date && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, timeZone, 'yyyy-MM-dd');
+  }
+  if (typeof value === 'number' && isFinite(value)) {
+    // Sheets stores date-only cells as serial days from 1899-12-30.
+    // Normalize the calendar day without applying a second timezone shift.
+    const serialDate = new Date(Date.UTC(1899, 11, 30) + Math.floor(value) * 86400000);
+    return Utilities.formatDate(serialDate, 'UTC', 'yyyy-MM-dd');
+  }
+  return String(value || '');
+}
+
 function a3RowsForDate_(sheet, date) {
   if (sheet.getLastRow() < 2) return [];
+  const spreadsheetTimeZone = sheet.getParent().getSpreadsheetTimeZone();
   return sheet.getRange(2, 1, sheet.getLastRow() - 1, A3_HEADERS.length).getValues()
-    .filter(function(row) { return row[1] === date; });
+    .filter(function(row) {
+      return a3NormalizeDateCell_(row[1], spreadsheetTimeZone) === date;
+    });
 }
+
 
 function a3State_(sheet, dateValue) {
   const date = a3Date_(dateValue);
@@ -187,4 +204,16 @@ function a3Transition_(sheet, props, command) {
     fence: lease.fence, idempotencyKey: command.date + ':' + command.fingerprint,
     sourceUrl: String(evidence.source_url || ''), payload: {state: String(command.state), evidence: evidence}});
   return {transitioned: true};
+}
+
+
+// Temporary one-time property bootstrap; removed after Script Properties is set.
+function a3InitializePrivateLedgerBinding() {
+  const props = PropertiesService.getScriptProperties();
+  const key = 'A3_NE_LEDGER_SPREADSHEET_ID';
+  const expected = '1ficc7KLDpoW4px6TP6l6yZqxlPK3Zo_jhT_4Jjf1eT0';
+  const current = props.getProperty(key);
+  if (current && current !== expected) throw new Error('Existing private ledger binding differs from approved resource');
+  if (!current) props.setProperty(key, expected);
+  return {configured: props.getProperty(key) === expected};
 }

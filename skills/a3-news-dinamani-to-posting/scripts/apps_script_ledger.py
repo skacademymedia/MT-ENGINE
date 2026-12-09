@@ -4,7 +4,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from ledger_contract import LedgerCapabilities, LedgerError, StoryReservation
+from ledger_contract import (LedgerCapabilities, LedgerError,
+                             NEWS_SKILL_ACCEPTED_STATE,
+                             RECONCILED_NO_EXTERNAL_EFFECT_STATE,
+                             StoryReservation)
 
 
 SCRIPT_API = "https://script.googleapis.com/v1/scripts"
@@ -144,6 +147,38 @@ class AppsScriptLedger:
         self._run({"op": "transition", "date": claim.operating_date_ist,
                    "fingerprint": claim.fingerprint, "storyOrdinal": claim.story_ordinal,
                    "state": state, "evidence": evidence, **lease})
+
+    def reconcile_no_external_effect(self, operating_date_ist: str, slot: str, run_id: str,
+                                     fingerprint: str, evidence: dict[str, str]) -> str:
+        """Close a failed reservation only after a documented no-provider-write readback."""
+        required = ("reconciliation_ref", "reconciliation_method", "reconciliation_notes")
+        if (not isinstance(evidence, dict) or evidence.get("provider_effects") != "none_verified" or
+                any(not isinstance(evidence.get(key), str) or not evidence[key].strip() for key in required)):
+            raise AppsScriptLedgerError("No-effect reconciliation requires a reference, method, notes, and provider_effects=none_verified")
+
+        before = self._state(operating_date_ist).get("stories", {}).get(fingerprint)
+        if not isinstance(before, dict):
+            raise AppsScriptLedgerError("Cannot reconcile a story that has no durable reservation")
+        if before.get("state") in {NEWS_SKILL_ACCEPTED_STATE, RECONCILED_NO_EXTERNAL_EFFECT_STATE}:
+            raise AppsScriptLedgerError("Story is already in a resolved state")
+        if not self.acquire_writer_lease(operating_date_ist, slot, run_id):
+            raise AppsScriptLedgerError("Another invocation owns the IST-day writer lease")
+        try:
+            self.begin_run(operating_date_ist, slot, run_id)
+            current = self._state(operating_date_ist).get("stories", {}).get(fingerprint)
+            if not isinstance(current, dict):
+                raise AppsScriptLedgerError("Story reservation disappeared before reconciliation")
+            if current.get("state") in {NEWS_SKILL_ACCEPTED_STATE, RECONCILED_NO_EXTERNAL_EFFECT_STATE}:
+                raise AppsScriptLedgerError("Story became resolved before reconciliation")
+            ordinal = current.get("ordinal")
+            if not isinstance(ordinal, int) or ordinal < 1:
+                raise AppsScriptLedgerError("Story reservation has no valid ordinal")
+            claim = NewsStoryClaim(operating_date_ist, fingerprint, run_id, ordinal,
+                                   f"{operating_date_ist}:{fingerprint}", str(current.get("state", "UNKNOWN")))
+            self.journal(claim, slot, RECONCILED_NO_EXTERNAL_EFFECT_STATE, evidence)
+            return RECONCILED_NO_EXTERNAL_EFFECT_STATE
+        finally:
+            self.release_writer_lease(operating_date_ist, slot, run_id)
 
     # The older global-ID ledger interface is deliberately unavailable. News
     # Skill staging uses isolated provisional IDs; PE allocation is separate.
