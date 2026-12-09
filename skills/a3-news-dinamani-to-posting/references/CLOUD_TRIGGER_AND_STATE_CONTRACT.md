@@ -1,4 +1,4 @@
-# Cloud Trigger and State Contract — V1.2
+# Cloud Trigger and State Contract — V1.4
 
 ## Owner-specified schedule
 
@@ -9,22 +9,20 @@
 | T3 | 18:00 | Asia/Kolkata |
 | T4 | 21:00 | Asia/Kolkata |
 
-The owner says one paused ChatGPT task already contains these four triggers: `Automation_383b60619d848191b8396604d2464b10`. Do not create a duplicate, change it, or activate it. Current tools expose no automation lookup or binding API, so its existence, pause state, runtime connection, prompt, overlap/retry behavior, and permissions are not independently verified.
+The owner reports one existing paused ChatGPT task named `A3 News Engine Four Daily Slots`. Do not create a duplicate, change it, or activate it. This task's tools expose no Codex schedule creation, lookup, binding, history, or activation API. The automation's identity, current state, four time triggers, runtime connection, prompt, overlap/retry behavior, and permissions are not independently verified.
 
 ## Current Cloud evidence
 
-The current selected environment is connected and running; its observed spec revision matches revision 7. Its source and latest-published version are the same version, ending `cecfgver_6b16a3fa6c288193af4394171febf626`. Restricted egress is enforced and includes Dinamani, Drive (including the observed `drive.usercontent.google.com` redirect), Sheets, Google API, and OAuth hosts, plus the package-manager preset. The status lists no runtime variables, secrets, or outbound identities. The process credential file is readable but has no recognized ADC type. Authenticated adapters fail with `DefaultCredentialsError`; unauthenticated Sheets/Drive metadata returns HTTP 403.
-
-Published revision 7 is effective and contains the Drive redirect host. It still has no provider binding for the required Google identity, shared ledger, or schedule execution. No later config publication is needed solely for the current Drive redirect.
+On 2026-12-09 the selected environment was connected and running with current observed spec revision 41. Restricted egress is enforced for the approved Dinamani and Google hosts. Runtime bindings for both OAuth values, the ledger deployment, private pilot folders, and isolated Sheet were reported ready by environment status and exercised by authenticated Google/Apps Script calls. The shell had no `A3_NE_COPY_PROVIDER`; Codex-native artifact mode completed without it. These facts establish runtime readiness for this interactive turn. They do not establish that any scheduled task is attached to this environment.
 
 ## Required shared ledger
 
-Production requires an approved service with atomic transactions or a verified single-writer lease shared by every invocation and every PE ID writer. Persist `(IST date, canonical event fingerprint)`, run/slot identity, quota reservations, source digests, image hashes, Drive file IDs and media checks, sequential ID leases, dispatch journal, readback, uncertain outcomes, and reconciliation decisions. Cap unique stories at five per IST date, with up to two PNGs and four PE rows per story.
+The deployed Apps Script `LockService` ledger was live-verified for News Engine story quota, leases, idempotency, and recovery. On 2026-12-09 it reports five accepted stories and no uncertainty; the fifth-story quota is full. It does not provide the Posting Engine's globally shared `POST_ID` allocator and does not authorize production registry rows. Each Codex invocation must read the current ledger state and stop at five without a new story reservation.
 
-`scripts/ledger_contract.py` defines required methods/capabilities. The local SQLite fixture demonstrates concurrency, daily cap, sequential IDs, idempotency, restart persistence and uncertainty holds inside tests only. It explicitly advertises that it is not shared between Cloud invocations and does not coordinate with other PE writers. It cannot satisfy production P06.
+`scripts/ledger_contract.py` describes the required state. Local SQLite remains test-only and cannot substitute for the live shared story ledger or any Posting Engine ID allocator.
 
 ## Schedule binding and activation gates
 
-The existing automation must be read back and shown to be paused, with all four owner-specified times, and to invoke this exact skill in a Cloud environment that has the verified Google identity, approved ledger, isolated pilot provider, and correct code version. Demonstrate stable IDs, IST clock, nonoverlap/retry behavior, and no duplicate queueing. No schedule lookup/binding API is exposed. ChatGPT UI access from the Cloud browser returned `ERR_TUNNEL_CONNECTION_FAILED`, and follow-up inspection was denied by security policy. If direct skill invocation is unsupported, record the supported bridge for owner review rather than inventing a capability.
+Before scheduling, a supported Codex-native scheduled-task surface must prove that it can launch the actual Codex agent with this exact workspace, repository branch/commit, skill, Google bindings, and execution history. A controlled trigger must confirm editorial reasoning, Python use, ledger access, and nonpublishing outputs. No such scheduling or task-binding API is exposed in the current tool set, and this task did not attempt to create or modify a schedule. Do not substitute reminders, messages, local timers, GitHub Actions, n8n, or another external runner.
 
-Keep the existing task paused and public publishing disabled until source rights, live provider checks, image and PE compatibility, isolated nonpublishing end-to-end pilot, shared-ledger recovery and schedule binding all pass. Separate owner go-live authorization is required after acceptance.
+Keep any existing automation and public posting controls unchanged until source rights, actual Posting Engine contract, shared production ID allocator, dispatch hold, and a genuine Codex scheduled execution all pass. A separate owner go-live authorization remains required after acceptance.

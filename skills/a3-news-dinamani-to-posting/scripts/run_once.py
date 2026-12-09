@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
 from zoneinfo import ZoneInfo
 
@@ -27,7 +28,8 @@ RUN_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
-def _load_pilot_services(spec: str | None) -> PilotServices | NewsSkillPilotServices:
+def _load_pilot_services(spec: str | None, editorial_provider=None,
+                         image_review=None) -> PilotServices | NewsSkillPilotServices:
     if not spec:
         raise RuntimeError("no verified nonpublishing provider factory is registered")
     module_name, separator, factory_name = spec.partition(":")
@@ -37,9 +39,15 @@ def _load_pilot_services(spec: str | None) -> PilotServices | NewsSkillPilotServ
     factory = getattr(module, factory_name, None)
     if not callable(factory):
         raise RuntimeError("provider factory entrypoint is unavailable")
-    services = factory()
+    if editorial_provider is not None or image_review is not None:
+        services = factory(editorial_provider=editorial_provider, image_review=image_review)
+    else:
+        services = factory()
     if not isinstance(services, (PilotServices, NewsSkillPilotServices)):
         raise RuntimeError("provider factory did not return a supported News Skill pilot services contract")
+    if (editorial_provider is not None and isinstance(services, NewsSkillPilotServices) and
+            (services.require_image_review is not True or not callable(services.image_review_approved))):
+        raise RuntimeError("Codex-native services must require hash-bound visual review before reservation")
     return services
 
 
@@ -132,12 +140,24 @@ def main() -> int:
     parser.add_argument("--slot", required=True, choices=("T1", "T2", "T3", "T4"))
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--services-factory", help="trusted installed Python provider as module.path:factory (pilot mode only)")
+    parser.add_argument("--codex-editorial-artifact",
+                        help="Codex-reviewed JSON artifact path, or '-' to read the artifact from stdin")
+    parser.add_argument("--codex-image-review", type=Path,
+                        help="Codex visual-review JSON bound to both rendered image hashes")
     parser.add_argument("--manifest-out", type=Path, help="write a redacted machine-readable run manifest")
     parser.add_argument("--audit-out", type=Path, help="write a redacted human-readable audit report")
     args = parser.parse_args()
     started = datetime.now(IST)
     if not RUN_ID_RE.fullmatch(args.run_id):
         result = {"disposition": "BLOCKED", "reason": "run ID is not a stable safe identifier", "external_side_effects": 0}
+        _emit(args, args.mode, started, result)
+        return 2
+
+    if ((args.codex_editorial_artifact or args.codex_image_review) and
+            args.mode != "NONPUBLISHING_PILOT"):
+        result = {"disposition": "BLOCKED",
+                  "reason": "Codex editorial artifacts are accepted only by NONPUBLISHING_PILOT",
+                  "public_posts": 0, "external_side_effects": 0}
         _emit(args, args.mode, started, result)
         return 2
 
@@ -175,7 +195,27 @@ def main() -> int:
                 raise ValueError("feed manifest contains duplicate URLs")
             if feed_urls != [APPROVED_FEED]:
                 raise ValueError("V1.3 pilot requires only the official Dinamani stories.rss feed")
-            services = _load_pilot_services(args.services_factory)
+            editorial_provider = None
+            image_review = None
+            if args.codex_editorial_artifact:
+                from codex_editorial import CodexEditorialArtifact, MAX_ARTIFACT_BYTES
+                if args.codex_editorial_artifact == "-":
+                    encoded = sys.stdin.read(MAX_ARTIFACT_BYTES + 1)
+                else:
+                    encoded = args.codex_editorial_artifact
+                    if Path(encoded).stat().st_size > MAX_ARTIFACT_BYTES:
+                        raise ValueError("Codex editorial artifact is too large")
+                    encoded = Path(encoded).read_text(encoding="utf-8")
+                editorial_provider = CodexEditorialArtifact.from_json(encoded)
+            if args.codex_image_review:
+                if editorial_provider is None:
+                    raise ValueError("Codex image review requires a Codex editorial artifact")
+                from codex_image_review import CodexImageReview, MAX_REVIEW_BYTES
+                if args.codex_image_review.stat().st_size > MAX_REVIEW_BYTES:
+                    raise ValueError("Codex image review is too large")
+                image_review = CodexImageReview.from_json(
+                    args.codex_image_review.read_text(encoding="utf-8"))
+            services = _load_pilot_services(args.services_factory, editorial_provider, image_review)
         except Exception as exc:
             # Error class only: provider or credential exceptions can contain secret material.
             result = {"disposition": "BLOCKED", "reason_class": type(exc).__name__,
@@ -196,12 +236,17 @@ def main() -> int:
                       "public_posts": 0, "external_mutation_uncertain": True}
             _emit(args, args.mode, started, result)
             return 6
+        if args.codex_editorial_artifact:
+            result["editorial_provider_mode"] = "CODEX_NATIVE_STRUCTURED_ARTIFACT"
+            result["external_llm_required"] = False
+            result["image_review_mode"] = "CODEX_SHA256_BOUND_REQUIRED"
         _emit(args, args.mode, started, result)
         if result.get("disposition", "").startswith("UNCERTAIN"):
             return 6
         return 0 if result.get("disposition") in {
             "ISOLATED_NONPUBLISHING_PILOT_READBACK_VERIFIED",
             "NEWS_SKILL_PILOT_ACCEPTED__PE_CONSUMER_PENDING",
+            "DAILY_QUOTA_EXHAUSTED",
             "NO_ELIGIBLE_STORY",
         } else 5
 

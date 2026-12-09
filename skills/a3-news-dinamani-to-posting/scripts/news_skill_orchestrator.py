@@ -11,7 +11,8 @@ from zoneinfo import ZoneInfo
 
 from copy_builder import EditorialDraft, validate_copy_candidate
 from compose_brand_image import render, sha256_file
-from evaluate_and_deduplicate import EditorialDecision, select_new, story_fingerprint
+from evaluate_and_deduplicate import (MAX_STORIES_PER_IST_DAY, EditorialDecision,
+                                      select_new, story_fingerprint)
 from feed_fetch_and_parse import FeedItem
 from handoff_gate import provisional_test_sequence, stage_four_rows
 from ledger_contract import (LedgerCapabilities, NEWS_SKILL_ACCEPTED_STATE,
@@ -59,6 +60,8 @@ class NewsSkillPilotServices:
     candidate_media_url: Callable[[object], str]
     pilot_sheet: NewsSkillPilotSheetContract
     append_and_readback: Callable[[NewsSkillPilotSheetContract, list[list[str]]], tuple[dict, list[list[str]]]]
+    image_review_approved: Callable[[str, dict[str, str]], bool] | None = None
+    require_image_review: bool = False
     cleanup: Callable[[], None] = lambda: None
 
 
@@ -115,42 +118,73 @@ def run_news_skill_nonpublishing_pilot(context: NewsSkillPilotContext,
 
         items = services.fetch_feed(APPROVED_FEED)
         candidates = [(item, services.editorial_decision(item)) for item in items]
+        accepted_count = services.ledger.accepted_story_count(context.operating_date_ist)
         selected, rejected = select_new(candidates,
             services.ledger.used_fingerprints(context.operating_date_ist),
-            services.ledger.accepted_story_count(context.operating_date_ist),
-            observed.astimezone(IST), context.slot)
+            accepted_count, observed.astimezone(IST), context.slot)
         if not selected:
-            return _base_result("NO_ELIGIBLE_STORY", context,
+            disposition = ("DAILY_QUOTA_EXHAUSTED"
+                           if accepted_count >= MAX_STORIES_PER_IST_DAY else "NO_ELIGIBLE_STORY")
+            return _base_result(disposition, context,
                                 rejected_count=len(rejected), external_side_effects=0)
 
-        for item in selected:
-            fingerprint = story_fingerprint(item)
-            body_hash = hashlib.sha256(item.body.encode("utf-8")).hexdigest()
-            claim = services.ledger.reserve_news_story(context.operating_date_ist, fingerprint,
-                context.run_id, context.slot, item.link, item.guid, body_hash)
-            fact_ids = services.available_fact_ids(item)
-            draft = services.draft_copy(item, fact_ids)
-            if services.verify_copy_claims(item, draft) is not True:
-                raise NewsSkillError("Every factual statement must be checked against the approved RSS evidence")
-            copy = validate_copy_candidate(draft, item.link, item.body, fact_ids)
-            services.ledger.journal(claim, context.slot, "COPY_VERIFIED", {
-                "source_url": item.link, "source_guid": item.guid,
-                "source_body_sha256": body_hash,
-                "fact_ids": ",".join(sorted(copy.fact_ids)),
-                "headline_sha256": hashlib.sha256(copy.headline.encode("utf-8")).hexdigest(),
-                "caption_sha256": hashlib.sha256(copy.caption.encode("utf-8")).hexdigest(),
-            })
-
-            uploaded: dict[str, object] = {}
-            with tempfile.TemporaryDirectory(prefix="a3-news-pilot-") as temp_dir:
-                root = Path(temp_dir)
-                media_by_brand: dict[str, str] = {}
+        prepared: list[dict] = []
+        with tempfile.TemporaryDirectory(prefix="a3-news-pilot-") as temp_dir:
+            root = Path(temp_dir)
+            for item in selected:
+                fingerprint = story_fingerprint(item)
+                body_hash = hashlib.sha256(item.body.encode("utf-8")).hexdigest()
+                fact_ids = services.available_fact_ids(item)
+                draft = services.draft_copy(item, fact_ids)
+                if services.verify_copy_claims(item, draft) is not True:
+                    raise NewsSkillError("Every factual statement must be checked against the approved RSS evidence")
+                copy = validate_copy_candidate(draft, item.link, item.body, fact_ids)
+                image_paths: dict[str, Path] = {}
+                image_hashes: dict[str, str] = {}
+                story_root = root / fingerprint
+                story_root.mkdir(parents=True, exist_ok=True)
                 for brand in BRANDS:
                     template = services.load_template(brand)
-                    image_path = services.render_headline(template, copy.headline, root / f"{brand}.png")
-                    image_hash = sha256_file(image_path)
+                    image_path = services.render_headline(template, copy.headline, story_root / f"{brand}.png")
+                    image_paths[brand] = image_path
+                    image_hashes[brand] = sha256_file(image_path)
+                if services.require_image_review:
+                    if (services.image_review_approved is None or
+                            services.image_review_approved(fingerprint, image_hashes) is not True):
+                        return _base_result("CODEX_IMAGE_REVIEW_REQUIRED", context,
+                            story_fingerprint=fingerprint, image_sha256=image_hashes,
+                            story_reservations=0, external_side_effects=0,
+                            reason="Codex visual approval must match both exact rendered PNG hashes before reservation")
+                prepared.append({"item": item, "fingerprint": fingerprint, "body_hash": body_hash,
+                                 "copy": copy, "image_paths": image_paths, "image_hashes": image_hashes})
+
+            for prepared_story in prepared:
+                item = prepared_story["item"]
+                fingerprint = prepared_story["fingerprint"]
+                body_hash = prepared_story["body_hash"]
+                copy = prepared_story["copy"]
+                image_paths = prepared_story["image_paths"]
+                image_hashes = prepared_story["image_hashes"]
+                claim = services.ledger.reserve_news_story(context.operating_date_ist, fingerprint,
+                    context.run_id, context.slot, item.link, item.guid, body_hash)
+                services.ledger.journal(claim, context.slot, "COPY_VERIFIED", {
+                    "source_url": item.link, "source_guid": item.guid,
+                    "source_body_sha256": body_hash,
+                    "fact_ids": ",".join(sorted(copy.fact_ids)),
+                    "headline_sha256": hashlib.sha256(copy.headline.encode("utf-8")).hexdigest(),
+                    "caption_sha256": hashlib.sha256(copy.caption.encode("utf-8")).hexdigest(),
+                    "image_sha256_madurai_talk": image_hashes["MADURAI_TALK"],
+                    "image_sha256_new_area_express": image_hashes["NEW_AREA_EXPRESS"],
+                    "codex_visual_review": str(services.require_image_review).lower(),
+                })
+                uploaded: dict[str, object] = {}
+                media_by_brand: dict[str, str] = {}
+                for brand in BRANDS:
+                    image_path = image_paths[brand]
+                    image_hash = image_hashes[brand]
                     services.ledger.journal(claim, context.slot, "DRIVE_UPLOAD_INTENT", {
                         "source_url": item.link, "brand": brand, "image_sha256": image_hash,
+                        "codex_visual_review": str(services.require_image_review).lower(),
                     })
                     mutation_intent_started = True
                     asset = services.upload_image(brand, context.operating_date_ist,
@@ -196,7 +230,7 @@ def run_news_skill_nonpublishing_pilot(context: NewsSkillPilotContext,
                 accepted.append({"story_fingerprint": fingerprint,
                     "story_ordinal": claim.story_ordinal,
                     "drive_file_ids": [str(getattr(uploaded[b], "file_id", "")) for b in BRANDS],
-                    "image_sha256": {b: str(getattr(uploaded[b], "sha256", "")) for b in BRANDS},
+                    "image_sha256": image_hashes,
                     "provisional_post_ids": [row[0] for row in rows], "rows_read_back": len(readback)})
 
         return _base_result("NEWS_SKILL_PILOT_ACCEPTED__PE_CONSUMER_PENDING", context,

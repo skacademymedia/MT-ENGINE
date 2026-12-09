@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from apps_script_ledger import AppsScriptLedger, AppsScriptLedgerError
 from copy_builder import EditorialDraft
-from evaluate_and_deduplicate import EditorialDecision
+from evaluate_and_deduplicate import EditorialDecision, story_fingerprint
 from feed_fetch_and_parse import FeedItem
 from google_api import GoogleAuthUnavailable, GoogleCredentialBindingError, authorized_session_from_binding
 from handoff_gate import provisional_test_sequence
@@ -280,6 +280,48 @@ class NewsSkillOrchestratorTests(unittest.TestCase):
         self.assertEqual(result["disposition"], "NO_ELIGIBLE_STORY")
         self.assertEqual(calls, [1])
         self.assertEqual(uploaded, [])
+
+    def test_exhausted_daily_quota_returns_specific_status_without_reservation(self):
+        services, ledger, uploaded = self._services()
+        ledger.states.update({f"{index:064x}": "NEWS_SKILL_ACCEPTED_PE_CONSUMER_PENDING"
+                              for index in range(1, 6)})
+        context = NewsSkillPilotContext("2026-12-07", "T4", "quota-full", (APPROVED_FEED,))
+        result = run_news_skill_nonpublishing_pilot(context, services,
+            now=datetime(2026, 12, 7, 12, 30, tzinfo=timezone.utc))
+        self.assertEqual(result["disposition"], "DAILY_QUOTA_EXHAUSTED")
+        self.assertEqual(len(ledger.states), 5)
+        self.assertEqual(uploaded, [])
+
+    def test_failed_visual_review_blocks_before_reservation_and_upload(self):
+        services, ledger, uploaded = self._services()
+        reviewed = []
+        services = NewsSkillPilotServices(**{**services.__dict__,
+            "require_image_review": True,
+            "image_review_approved": lambda fingerprint, hashes: reviewed.append((fingerprint, hashes)) or False})
+        context = NewsSkillPilotContext("2026-12-07", "T3", "image-review-hold", (APPROVED_FEED,))
+        result = run_news_skill_nonpublishing_pilot(context, services,
+            now=datetime(2026, 12, 7, 12, 30, tzinfo=timezone.utc))
+        self.assertEqual(result["disposition"], "CODEX_IMAGE_REVIEW_REQUIRED")
+        self.assertEqual(result["story_reservations"], 0)
+        self.assertEqual(ledger.states, {})
+        self.assertEqual(uploaded, [])
+        self.assertEqual(set(reviewed[0][1]), {"MADURAI_TALK", "NEW_AREA_EXPRESS"})
+
+    def test_visual_review_for_exact_rendered_hashes_allows_private_pipeline(self):
+        services, ledger, uploaded = self._services()
+        services_item = services.fetch_feed(APPROVED_FEED)[0]
+        expected_fingerprint = story_fingerprint(services_item)
+        services = NewsSkillPilotServices(**{**services.__dict__,
+            "require_image_review": True,
+            "image_review_approved": lambda fingerprint, hashes:
+                fingerprint == expected_fingerprint and
+                set(hashes) == {"MADURAI_TALK", "NEW_AREA_EXPRESS"}})
+        context = NewsSkillPilotContext("2026-12-07", "T3", "image-review-pass", (APPROVED_FEED,))
+        result = run_news_skill_nonpublishing_pilot(context, services,
+            now=datetime(2026, 12, 7, 12, 30, tzinfo=timezone.utc))
+        self.assertEqual(result["disposition"], "NEWS_SKILL_PILOT_ACCEPTED__PE_CONSUMER_PENDING")
+        self.assertEqual(len(uploaded), 2)
+        self.assertEqual(len(ledger.states), 1)
 
     def test_unapproved_feed_is_rejected_before_provider_calls(self):
         services, _ledger, _uploaded = self._services()

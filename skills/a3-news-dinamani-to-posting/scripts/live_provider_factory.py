@@ -53,16 +53,24 @@ def _required(name: str) -> str:
     return value
 
 
-def _load_copy_provider():
-    spec = _required("A3_NE_COPY_PROVIDER")
-    module_name, separator, factory_name = spec.partition(":")
-    if not separator or not module_name or not factory_name:
-        raise LiveProviderConfigurationError("A3_NE_COPY_PROVIDER must name a trusted module and factory")
-    module = importlib.import_module(module_name)
-    factory = getattr(module, factory_name, None)
-    if not callable(factory):
-        raise LiveProviderConfigurationError("Configured editorial provider factory is not callable")
-    provider = factory()
+def _load_copy_provider(editorial_provider=None):
+    """Prefer active Codex output; keep the legacy provider as an optional fallback.
+
+    The Codex-native path supplies an already-reviewed, source-bound artifact
+    from the agent context. It never imports or calls a second language model.
+    """
+    if editorial_provider is not None:
+        provider = editorial_provider
+    else:
+        spec = _required("A3_NE_COPY_PROVIDER")
+        module_name, separator, factory_name = spec.partition(":")
+        if not separator or not module_name or not factory_name:
+            raise LiveProviderConfigurationError("A3_NE_COPY_PROVIDER must name a trusted module and factory")
+        module = importlib.import_module(module_name)
+        factory = getattr(module, factory_name, None)
+        if not callable(factory):
+            raise LiveProviderConfigurationError("Configured editorial provider factory is not callable")
+        provider = factory()
     for method in ("editorial_decision", "available_fact_ids", "draft_copy", "verify_copy_claims"):
         if not callable(getattr(provider, method, None)):
             raise LiveProviderConfigurationError("Editorial provider is missing a required News Skill method")
@@ -90,7 +98,7 @@ def _tamil_font() -> Path:
     return candidate
 
 
-def create_news_skill_pilot_services() -> NewsSkillPilotServices:
+def create_news_skill_pilot_services(editorial_provider=None, image_review=None) -> NewsSkillPilotServices:
     """Verify live bindings before returning any service capable of mutations."""
     if os.environ.get("A3_NE_APPROVED_FEED", APPROVED_FEED) != APPROVED_FEED:
         raise LiveProviderConfigurationError("Only the official Dinamani stories.rss feed is allowed")
@@ -134,7 +142,7 @@ def create_news_skill_pilot_services() -> NewsSkillPilotServices:
 
     ledger = AppsScriptLedger(sheets.session, _required("A3_NE_LEDGER_DEPLOYMENT_ID"))
     ledger.verify_remote()
-    copy_provider = _load_copy_provider()
+    copy_provider = _load_copy_provider(editorial_provider)
     tamil_font = _tamil_font()
     template_cache = tempfile.TemporaryDirectory(prefix="a3-news-templates-")
     cached_templates: dict[str, RenderTemplate] = {}
@@ -179,5 +187,8 @@ def create_news_skill_pilot_services() -> NewsSkillPilotServices:
         candidate_media_url=drive.candidate_test_download_url,
         pilot_sheet=pilot_sheet,
         append_and_readback=sheets.append_news_skill_test_rows,
+        image_review_approved=(lambda fingerprint, hashes: image_review is not None and
+                               image_review.approves(fingerprint, hashes)),
+        require_image_review=True,
         cleanup=template_cache.cleanup,
     )
